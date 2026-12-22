@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getUserFromRequest } from '@/lib/auth';
-import { GoogleGenerativeAI } from '@google/generative-ai';
+import { getGeminiApiKey, generateGeminiText } from '@/lib/gemini';
 import baselines from '@/config/baselines.json';
 
 type Params = Promise<{ id: string }>;
@@ -24,8 +24,8 @@ export async function POST(req: NextRequest, { params }: { params: Params }) {
     return NextResponse.json({ error: 'No text to extract from' }, { status: 400 });
   }
 
-  if (!process.env.GEMINI_API_KEY) {
-    return NextResponse.json({ error: 'AI service not configured. Add GEMINI_API_KEY to .env' }, { status: 503 });
+  if (!getGeminiApiKey()) {
+    return NextResponse.json({ error: 'AI service not configured. Add GEMINI_API_KEY to .env and restart the server.' }, { status: 503 });
   }
 
   const prompt = `You are a medical lab report parser. Extract all test results from the following lab report text.
@@ -60,17 +60,18 @@ ${report.rawText.slice(0, 8000)}`;
   }> = [];
 
   try {
-    const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-    const model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
-    const result = await model.generateContent(prompt);
-    const text = result.response.text();
+    const text = await generateGeminiText(prompt);
     const jsonMatch = text.match(/\[[\s\S]*\]/);
     if (jsonMatch) {
       extracted = JSON.parse(jsonMatch[0]);
     }
   } catch (err) {
     console.error('[extract/gemini]', err);
-    return NextResponse.json({ error: 'Extraction failed' }, { status: 500 });
+    const message = err instanceof Error ? err.message : 'Extraction failed';
+    return NextResponse.json(
+      { error: `Extraction failed: ${message.slice(0, 200)}` },
+      { status: 500 }
+    );
   }
 
   // Flag each value against reference ranges

@@ -74,11 +74,14 @@ async function main() {
       status: 'saved',
       labValues: {
         create: [
-          { testName: 'Hemoglobin', value: 11.8, valueText: '11.8', unit: 'g/dL', flag: 'low', reportDate: new Date('2026-10-20') },
-          { testName: 'Ferritin', value: 14, valueText: '14', unit: 'ng/mL', flag: 'low', reportDate: new Date('2026-10-20') },
-          { testName: 'Vitamin D', value: 22, valueText: '22', unit: 'ng/mL', flag: 'normal', reportDate: new Date('2026-10-20') },
+          { testName: 'Hemoglobin', value: 10.8, valueText: '10.8', unit: 'g/dL', flag: 'low', reportDate: new Date('2026-10-20') },
+          { testName: 'Ferritin', value: 18, valueText: '18', unit: 'ng/mL', flag: 'normal', reportDate: new Date('2026-10-20') },
+          { testName: 'Vitamin D', value: 16, valueText: '16', unit: 'ng/mL', flag: 'low', reportDate: new Date('2026-10-20') },
           { testName: 'Fasting Glucose', value: 88, valueText: '88', unit: 'mg/dL', flag: 'normal', reportDate: new Date('2026-10-20') },
           { testName: 'Total Cholesterol', value: 165, valueText: '165', unit: 'mg/dL', flag: 'normal', reportDate: new Date('2026-10-20') },
+          { testName: 'WBC', value: 6.8, valueText: '6.8', unit: 'x10³/µL', flag: 'normal', reportDate: new Date('2026-10-20') },
+          { testName: 'ALT', value: 22, valueText: '22', unit: 'U/L', flag: 'normal', reportDate: new Date('2026-10-20') },
+          { testName: 'Creatinine', value: 0.8, valueText: '0.8', unit: 'mg/dL', flag: 'normal', reportDate: new Date('2026-10-20') },
         ],
       },
     },
@@ -89,31 +92,32 @@ async function main() {
   // ── 90 days of check-ins ──────────────────────────────────────────────────
 
   const checkIns = [];
-  const baseDate = new Date('2026-08-24');
+  const baseDate = new Date('2026-10-24');
 
   for (let i = 89; i >= 0; i--) {
     const date = new Date(baseDate);
     date.setDate(date.getDate() - i);
 
-    // Simulate declining sleep over time (from 7h → 5.5h), then improving
-    const progress = i / 89; // 1 = oldest, 0 = newest
-    const sleepBase = i > 45 ? 7.0 - (45 - (i - 45)) * 0.03 : 5.5 + (45 - i) * 0.015;
-    const sleepHours = Math.max(4.5, Math.min(8.5, sleepBase + (Math.random() - 0.5)));
+    // Declining sleep trend over recent days (averaging 5.8h over last 14 days)
+    let sleepHours: number;
+    if (i < 14) {
+      sleepHours = Math.max(5.1, Math.min(6.4, 6.3 - (14 - i) * 0.08 + (Math.sin(i) * 0.2)));
+    } else {
+      sleepHours = Math.max(6.5, Math.min(8.0, 7.4 - (89 - i) * 0.01 + (Math.sin(i) * 0.3)));
+    }
 
-    // Energy tracks sleep with lag
-    const energy = sleepHours < 6 ? Math.floor(1 + Math.random() * 2) : Math.floor(2 + Math.random() * 3);
+    // Energy
+    const energy = sleepHours < 6 ? 2 : 4;
 
     // Mood
-    const mood = sleepHours < 5.5 ? Math.floor(1 + Math.random() * 2) : Math.floor(2 + Math.random() * 3);
+    const mood = sleepHours < 5.8 ? 2 : 4;
 
-    // Resting HR – slightly elevated due to anemia
-    const restingHR = Math.floor(78 + Math.random() * 12 + (sleepHours < 6 ? 5 : 0));
+    // Resting HR – normal range (72-78 bpm)
+    const restingHR = Math.floor(72 + (i % 6));
 
     // Symptoms
     const symptoms: string[] = [];
-    if (sleepHours < 6 && Math.random() > 0.5) symptoms.push('Fatigue');
-    if (sleepHours < 5.5 && Math.random() > 0.6) symptoms.push('Headache');
-    if (Math.random() > 0.85) symptoms.push('Dizziness');
+    if (sleepHours < 6 && i % 3 === 0) symptoms.push('Fatigue');
 
     checkIns.push({
       profileId: profile.id,
@@ -121,13 +125,13 @@ async function main() {
       sleepHours: parseFloat(sleepHours.toFixed(1)),
       mood,
       energy,
-      waterLiters: parseFloat((1.5 + Math.random() * 1.5).toFixed(1)),
+      waterLiters: 2.0,
       symptoms: JSON.stringify(symptoms),
       restingHR,
-      steps: Math.floor(3000 + Math.random() * 7000),
-      systolicBP: null,
-      diastolicBP: null,
-      bloodSugar: null,
+      steps: 6200,
+      systolicBP: 118,
+      diastolicBP: 76,
+      bloodSugar: 88,
       notes: null,
     });
   }

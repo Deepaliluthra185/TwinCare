@@ -18,6 +18,20 @@ interface Profile {
   isDefault: boolean;
 }
 
+function isTokenExpired(token: string): boolean {
+  try {
+    const parts = token.split('.');
+    if (parts.length !== 3) return true;
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
+    const payload = JSON.parse(atob(padded)) as { exp?: number };
+    if (!payload.exp) return false;
+    return payload.exp * 1000 <= Date.now();
+  } catch {
+    return true;
+  }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -26,20 +40,78 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const router = useRouter();
 
-  // Load from localStorage on mount
+  const clearAuth = useCallback(() => {
+    setUser(null);
+    setToken(null);
+    setProfile(null);
+    setProfiles([]);
+    localStorage.removeItem('tc_auth');
+  }, []);
+
+  // Load and validate session from localStorage on mount
   useEffect(() => {
-    const stored = localStorage.getItem('tc_auth');
-    if (stored) {
+    let cancelled = false;
+
+    const init = async () => {
+      const stored = localStorage.getItem('tc_auth');
+      if (!stored) {
+        setLoading(false);
+        return;
+      }
+
       try {
         const { user: u, token: t, profile: p, profiles: ps } = JSON.parse(stored);
+        if (!t || !u || isTokenExpired(t)) {
+          clearAuth();
+          setLoading(false);
+          return;
+        }
+
+        const res = await fetch('/api/profiles', {
+          headers: { authorization: `Bearer ${t}` },
+        });
+        if (cancelled) return;
+
+        if (res.status === 401 || res.status === 403) {
+          clearAuth();
+          setLoading(false);
+          return;
+        }
+
+        const json = await res.json().catch(() => null);
+        const serverProfiles: Profile[] = Array.isArray(json?.data) ? json.data : (ps || []);
+        if (res.ok && serverProfiles.length === 0) {
+          clearAuth();
+          setLoading(false);
+          return;
+        }
+
+        const activeProfile =
+          serverProfiles.find((sp) => sp.id === p?.id) ||
+          serverProfiles.find((sp) => sp.isDefault) ||
+          serverProfiles[0] ||
+          p;
+
         setUser(u);
         setToken(t);
-        setProfile(p);
-        setProfiles(ps || []);
-      } catch { /* ignore */ }
-    }
-    setLoading(false);
-  }, []);
+        setProfile(activeProfile);
+        setProfiles(serverProfiles);
+        localStorage.setItem(
+          'tc_auth',
+          JSON.stringify({ user: u, token: t, profile: activeProfile, profiles: serverProfiles })
+        );
+      } catch {
+        clearAuth();
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+
+    init();
+    return () => {
+      cancelled = true;
+    };
+  }, [clearAuth]);
 
   const persist = (u: AuthUser, t: string, p: Profile, ps: Profile[]) => {
     setUser(u);
@@ -54,6 +126,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const res = await fetch('/api/profiles', {
       headers: { authorization: `Bearer ${token}` },
     });
+    if (res.status === 401 || res.status === 403) {
+      clearAuth();
+      router.push('/login');
+      return;
+    }
     const json = await res.json();
     if (json.data) {
       setProfiles(json.data);
@@ -63,7 +140,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         localStorage.setItem('tc_auth', JSON.stringify({ ...parsed, profiles: json.data }));
       }
     }
-  }, [token]);
+  }, [token, clearAuth, router]);
 
   const login = async (email: string, password: string) => {
     const res = await fetch('/api/auth/login', {
@@ -95,11 +172,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = async () => {
     await fetch('/api/auth/logout', { method: 'POST' });
-    setUser(null);
-    setToken(null);
-    setProfile(null);
-    setProfiles([]);
-    localStorage.removeItem('tc_auth');
+    clearAuth();
     router.push('/');
   };
 

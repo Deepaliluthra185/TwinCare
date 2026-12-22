@@ -1,12 +1,12 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Suspense } from 'react';
 import { useAuth } from '@/lib/useAuth';
 import { useRouter, useSearchParams } from 'next/navigation';
 
 type Tab = 'profile' | 'profiles' | 'data';
 
-export default function SettingsPage() {
+function SettingsContent() {
   const { profile, token, refreshProfiles, profiles } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -268,5 +268,13 @@ export default function SettingsPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function SettingsPage() {
+  return (
+    <Suspense fallback={<div className="max-w-2xl mx-auto p-6 text-slate-400">Loading settings…</div>}>
+      <SettingsContent />
+    </Suspense>
   );
 }

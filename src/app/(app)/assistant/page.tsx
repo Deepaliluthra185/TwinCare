@@ -67,17 +67,36 @@ export default function AssistantPage() {
         body: JSON.stringify({ profileId: profile.id, message: msg, language }),
       });
       const json = await res.json();
+      if (res.status === 401) {
+        setMessages((prev) => [...prev, {
+          id: Date.now().toString() + '_err',
+          role: 'assistant',
+          content: '⚠️ Your session has expired. Please sign out and sign in again.',
+          createdAt: new Date().toISOString(),
+        }]);
+        return;
+      }
       if (res.status === 503) {
         setNoKey(true);
         setMessages((prev) => [...prev, {
           id: Date.now().toString() + '_err',
           role: 'assistant',
-          content: '⚠️ AI service not configured. Add your ANTHROPIC_API_KEY to the .env file to enable the assistant.',
+          content: `⚠️ ${json.error || 'AI service not configured. Add your GEMINI_API_KEY to the .env file and restart the server.'}`,
+          createdAt: new Date().toISOString(),
+        }]);
+        return;
+      }
+      if (!res.ok) {
+        setMessages((prev) => [...prev, {
+          id: Date.now().toString() + '_err',
+          role: 'assistant',
+          content: `❌ ${json.error || 'Failed to get a response. Please try again.'}`,
           createdAt: new Date().toISOString(),
         }]);
         return;
       }
       if (json.data?.response) {
+        setNoKey(false);
         setMessages((prev) => [...prev, {
           id: Date.now().toString() + '_ai',
           role: 'assistant',

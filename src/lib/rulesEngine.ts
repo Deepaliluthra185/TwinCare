@@ -123,12 +123,11 @@ function checkCreatinine(value: number, sex: string): RuleResult[] {
 function checkVitaminD(value: number): RuleResult[] {
   if (value < baselines.labRanges.vitaminD.deficient.max) {
     return [
-      { system: 'musculoskeletal', status: 'mild', reason: `Vitamin D ${value} ng/mL is deficient (<20 ng/mL) – affects bone/muscle health` },
-      { system: 'immune', status: 'mild', reason: `Vitamin D deficiency can impair immune function` },
+      { system: 'endocrine', status: 'mild', reason: `Vitamin D ${value} ng/mL is low (<20 ng/mL) – hormone and metabolic regulation affected` },
     ];
   }
   if (value < baselines.labRanges.vitaminD.insufficient.max) {
-    return [{ system: 'musculoskeletal', status: 'mild', reason: `Vitamin D ${value} ng/mL is insufficient (20-30 ng/mL)` }];
+    return [{ system: 'endocrine', status: 'mild', reason: `Vitamin D ${value} ng/mL is below optimal baseline (20-30 ng/mL)` }];
   }
   return [];
 }

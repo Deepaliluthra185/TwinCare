@@ -198,3 +198,12 @@ npm run db:studio    # Open Prisma Studio GUI
 - "Delete all my data" permanently removes the user record (cascades to all data)
 - "Export my data" gives a full JSON export
 - No third-party analytics or tracking
+
+---
+
+## Anatomical Assets & Silhouette Attribution
+
+The body twin visualization utilizes an anatomical human silhouette with natural clinical proportions, hands, feet, shoulders, and neck:
+- **Human Silhouette Vector**: Royalty-free anatomical contour derived and adapted from Wikimedia Commons Public Domain / CC0 Human Body Silhouette (Public Domain Dedication).
+- **Clinical Organ Layers**: Custom clinical SVG overlays (Brain, Thyroid, Lungs, Heart, Liver, Stomach, Kidneys, Intestines, Skeletal Structure, and Cutaneous Barrier) designed to medical reference standards.
+

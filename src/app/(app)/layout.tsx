@@ -13,19 +13,21 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     if (!loading && !user) router.push('/login');
   }, [user, loading, router]);
 
-  if (loading || !user) {
-    return (
-      <div style={{ minHeight: '100vh', background: 'var(--bg)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <span style={{ color: 'var(--text-secondary)', fontSize: '0.9375rem' }}>Loading…</span>
-      </div>
-    );
-  }
-
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--bg)', display: 'flex' }}>
+    <div style={{ minHeight: '100vh', background: 'var(--bg)', display: 'flex', overflowX: 'hidden' }}>
       <Sidebar />
-      <main style={{ flex: 1, minHeight: '100vh', overflowY: 'auto' }}
-        className="md:pl-[240px]">
+      <main
+        style={{
+          flex: 1,
+          minHeight: '100vh',
+          minWidth: 0,
+          width: '100%',
+          overflowY: 'auto',
+          overflowX: 'hidden',
+          boxSizing: 'border-box',
+        }}
+        className="md:pl-[240px] pt-[52px] md:pt-0"
+      >
         {children}
       </main>
     </div>

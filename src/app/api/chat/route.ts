@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getUserFromRequest } from '@/lib/auth';
-import { GoogleGenerativeAI } from '@google/generative-ai';
+import { getGeminiApiKey, generateGeminiChat } from '@/lib/gemini';
 import medicinesDB from '@/config/medicines.json';
 
 // ── Red-flag detection (runs BEFORE LLM) ──────────────────────────────────────
@@ -111,8 +111,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ data: { response: responseText, isEmergency: true, type: flag.type } });
   }
 
-  if (!process.env.GEMINI_API_KEY) {
-    return NextResponse.json({ error: 'AI service not configured. Add GEMINI_API_KEY to .env' }, { status: 503 });
+  if (!getGeminiApiKey()) {
+    return NextResponse.json({ error: 'AI service not configured. Add GEMINI_API_KEY to .env and restart the server.' }, { status: 503 });
   }
 
   // Build health context
@@ -212,21 +212,11 @@ ${langInstruction}`;
   });
 
   try {
-    const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-    const model = genAI.getGenerativeModel({
-      model: 'gemini-1.5-flash',
+    const responseText = await generateGeminiChat({
       systemInstruction: systemPrompt,
+      history: history.reverse(),
+      message,
     });
-
-    // Build Gemini history (excludes the current message)
-    const geminiHistory = history.reverse().map((m) => ({
-      role: m.role === 'user' ? 'user' as const : 'model' as const,
-      parts: [{ text: m.content }],
-    }));
-
-    const chat = model.startChat({ history: geminiHistory });
-    const result = await chat.sendMessage(message);
-    const responseText = result.response.text();
 
     await prisma.chatMessage.createMany({
       data: [
@@ -244,7 +234,11 @@ ${langInstruction}`;
     });
   } catch (err) {
     console.error('[chat/gemini]', err);
-    return NextResponse.json({ error: 'AI response failed' }, { status: 500 });
+    const errMsg = err instanceof Error ? err.message : 'AI response failed';
+    return NextResponse.json(
+      { error: `AI response failed: ${errMsg.slice(0, 200)}` },
+      { status: 500 }
+    );
   }
 }
 

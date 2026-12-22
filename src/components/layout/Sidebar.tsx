@@ -49,7 +49,7 @@ export default function Sidebar() {
   const initials = (name: string) =>
     name.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2);
 
-  const NavContent = () => (
+  const renderNavContent = () => (
     <div className="flex flex-col h-full" style={{ background: 'var(--surface)' }}>
 
       {/* Logo + theme toggle */}
@@ -126,7 +126,7 @@ export default function Sidebar() {
       <nav style={{ flex: 1, overflowY: 'auto', padding: '8px 12px' }}>
         {NAV_GROUPS.map(group => (
           <div key={group.label} style={{ marginBottom: 4 }}>
-            <p style={{ fontSize: '0.6875rem', fontWeight: 600, color: 'var(--text-disabled)', textTransform: 'uppercase', letterSpacing: '0.08em', padding: '10px 8px 4px' }}>
+            <p style={{ fontSize: '13px', fontWeight: 500, color: 'var(--text-secondary)', padding: '10px 8px 4px', margin: 0 }}>
               {group.label}
             </p>
             {group.items.map(({ href, label, Icon }) => {
@@ -172,7 +172,7 @@ export default function Sidebar() {
     <>
       {/* Desktop sidebar — fixed 240px */}
       <aside className="hidden md:block" style={{ position: 'fixed', top: 0, left: 0, bottom: 0, width: 240, zIndex: 20, borderRight: '1px solid var(--border)' }}>
-        <NavContent />
+        {renderNavContent()}
       </aside>
 
       {/* Mobile top bar */}
@@ -192,13 +192,10 @@ export default function Sidebar() {
       {mobileOpen && (
         <div className="md:hidden" style={{ position: 'fixed', inset: 0, zIndex: 25, background: 'rgba(0,0,0,0.6)' }} onClick={() => setMobileOpen(false)}>
           <aside style={{ position: 'absolute', top: 0, left: 0, bottom: 0, width: 240, zIndex: 26 }} onClick={e => e.stopPropagation()}>
-            <NavContent />
+            {renderNavContent()}
           </aside>
         </div>
       )}
-
-      {/* Mobile spacer */}
-      <div className="md:hidden" style={{ height: 52 }} />
     </>
   );
 }
