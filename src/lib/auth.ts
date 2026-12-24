@@ -29,6 +29,8 @@ export function verifyToken(token: string): AuthUser | null {
   }
 }
 
+const OBJECT_ID_RE = /^[a-f\d]{24}$/i;
+
 export async function getUserFromRequest(req: Request): Promise<AuthUser | null> {
   const authHeader = req.headers.get('authorization');
   const cookieHeader = req.headers.get('cookie');
@@ -43,7 +45,9 @@ export async function getUserFromRequest(req: Request): Promise<AuthUser | null>
   }
 
   if (!token) return null;
-  return verifyToken(token);
+  const user = verifyToken(token);
+  if (!user || !OBJECT_ID_RE.test(user.id)) return null;
+  return user;
 }
 
 export async function createUserSession(userId: string): Promise<string> {

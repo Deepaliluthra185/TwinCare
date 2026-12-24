@@ -1,19 +1,31 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { useAuth } from '@/lib/useAuth';
 import BodyDiagram from '@/components/body/BodyDiagram';
 import { SystemName, SystemStatus, SystemStatusMap, SystemReasons } from '@/types';
 import Link from 'next/link';
-import { RefreshCw, MessageSquare, ChevronRight, TrendingUp, TrendingDown, ClipboardCheck, FileText, Pill } from 'lucide-react';
+import {
+  RefreshCw,
+  MessageSquare,
+  ChevronRight,
+  TrendingUp,
+  TrendingDown,
+  ClipboardCheck,
+  FileText,
+  Pill,
+  X,
+  Check,
+} from 'lucide-react';
 import { SparklineChart } from '@/components/charts/SparklineChart';
-
-/* ── Clinical System Configuration ─────────────────────────────────────────── */
+import { Skeleton } from '@/components/ui/Skeleton';
 
 interface ClinicalMetric {
   name: string;
   value: number;
   valueText: string;
+  decimals?: number;
   unit: string;
   min: number;
   max: number;
@@ -35,6 +47,7 @@ interface SystemConfig {
   sparklineMin?: number;
   sparklineMax?: number;
   sparklineLabel?: string;
+  sparklineUnit?: string;
   whatChanged: string;
   explanation: string;
   recs: string[];
@@ -43,18 +56,19 @@ interface SystemConfig {
 
 const SYSTEM_CONFIG: Record<SystemName, SystemConfig> = {
   circulatory: {
-    label: 'Heart & blood',
+    label: 'Heart and blood',
     shortValue: 'Hb 10.8 g/dL',
     keyMetricName: 'Hemoglobin',
     metrics: [
-      { name: 'Hemoglobin', value: 10.8, valueText: '10.8', unit: 'g/dL', min: 12.0, max: 15.5, scaleMin: 8.0, scaleMax: 18.0 },
-      { name: 'Resting heart rate', value: 74, valueText: '74', unit: 'bpm', min: 60, max: 100, scaleMin: 40, scaleMax: 120 },
-      { name: 'Systolic blood pressure', value: 118, valueText: '118', unit: 'mmHg', min: 90, max: 120, scaleMin: 80, scaleMax: 160 },
+      { name: 'Hemoglobin', value: 10.8, valueText: '10.8', decimals: 1, unit: 'g/dL', min: 12.0, max: 15.5, scaleMin: 8.0, scaleMax: 18.0 },
+      { name: 'Resting heart rate', value: 74, valueText: '74', decimals: 0, unit: 'bpm', min: 60, max: 100, scaleMin: 40, scaleMax: 120 },
+      { name: 'Systolic blood pressure', value: 118, valueText: '118', decimals: 0, unit: 'mmHg', min: 90, max: 120, scaleMin: 80, scaleMax: 160 },
     ],
     sparkline: [75, 74, 76, 73, 75, 76, 74, 75, 73, 76, 74, 75, 74, 74],
     sparklineMin: 60,
     sparklineMax: 100,
-    sparklineLabel: 'Resting heart rate (30-day bpm)',
+    sparklineLabel: 'Resting heart rate (30-day trend)',
+    sparklineUnit: 'bpm',
     whatChanged: 'Hemoglobin is 10.8 g/dL, which is below the normal clinical reference range of 12.0–15.5 g/dL. Your ferritin also indicates mild iron depletion.',
     explanation: 'Mild iron-deficiency anemia reduces the oxygen-carrying capacity of red blood cells, which directly accounts for your reported fatigue and lower energy levels.',
     recs: [
@@ -73,18 +87,19 @@ const SYSTEM_CONFIG: Record<SystemName, SystemConfig> = {
     shortValue: 'Vit D 16 ng/mL',
     keyMetricName: 'Vitamin D',
     metrics: [
-      { name: '25-OH Vitamin D', value: 16, valueText: '16', unit: 'ng/mL', min: 30, max: 100, scaleMin: 0, scaleMax: 80 },
-      { name: 'Fasting blood glucose', value: 88, valueText: '88', unit: 'mg/dL', min: 70, max: 99, scaleMin: 50, scaleMax: 150 },
-      { name: 'TSH (Thyroid)', value: 1.8, valueText: '1.8', unit: 'mIU/L', min: 0.4, max: 4.0, scaleMin: 0.1, scaleMax: 6.0 },
+      { name: '25-OH Vitamin D', value: 16, valueText: '16', decimals: 0, unit: 'ng/mL', min: 30, max: 100, scaleMin: 0, scaleMax: 80 },
+      { name: 'Fasting blood glucose', value: 88, valueText: '88', decimals: 0, unit: 'mg/dL', min: 70, max: 99, scaleMin: 50, scaleMax: 150 },
+      { name: 'TSH (Thyroid)', value: 1.8, valueText: '1.8', decimals: 1, unit: 'mIU/L', min: 0.4, max: 4.0, scaleMin: 0.1, scaleMax: 6.0 },
     ],
     sparkline: [86, 88, 87, 89, 88, 86, 87, 88, 90, 87, 88, 89, 88, 88],
     sparklineMin: 70,
     sparklineMax: 99,
-    sparklineLabel: 'Fasting glucose (30-day mg/dL)',
+    sparklineLabel: 'Fasting glucose (30-day trend)',
+    sparklineUnit: 'mg/dL',
     whatChanged: '25-hydroxy vitamin D is low at 16 ng/mL (optimal reference baseline: 30–100 ng/mL). Both thyroid (TSH 1.8) and glycemic parameters remain normal.',
-    explanation: 'Vitamin D operates as a key secosteroid hormone in the endocrine system, coordinating calcium homeostasis, parathyroid signaling, and immune modulation.',
+    explanation: 'Vitamin D operates as a key hormone in the endocrine system, coordinating calcium balance, parathyroid signaling, and immune regulation.',
     recs: [
-      'Take Vitamin D3 1000 IU daily alongside a meal containing healthy fats for optimal bioavailability.',
+      'Take Vitamin D3 1000 IU daily alongside a meal containing healthy fats for optimal absorption.',
       'Aim for 15–20 minutes of mid-morning sun exposure on forearms and face 3 times weekly.',
       'Recheck 25-OH Vitamin D at your next routine endocrine lab follow-up.',
     ],
@@ -95,24 +110,25 @@ const SYSTEM_CONFIG: Record<SystemName, SystemConfig> = {
     ],
   },
   nervous: {
-    label: 'Brain & nervous',
+    label: 'Brain and nervous',
     shortValue: 'Sleep 5.8h',
     keyMetricName: 'Sleep duration',
     metrics: [
-      { name: 'Average sleep', value: 5.8, valueText: '5.8', unit: 'hrs/night', min: 7.0, max: 9.0, scaleMin: 4.0, scaleMax: 10.0 },
-      { name: 'Subjective energy', value: 2.4, valueText: '2.4', unit: '/ 5', min: 3.5, max: 5.0, scaleMin: 1.0, scaleMax: 5.0 },
-      { name: 'Resting cognition', value: 3.2, valueText: '3.2', unit: '/ 5', min: 3.0, max: 5.0, scaleMin: 1.0, scaleMax: 5.0 },
+      { name: 'Average sleep', value: 5.8, valueText: '5.8', decimals: 1, unit: 'hrs/night', min: 7.0, max: 9.0, scaleMin: 4.0, scaleMax: 10.0 },
+      { name: 'Subjective energy', value: 2.4, valueText: '2.4', decimals: 1, unit: '/ 5', min: 3.5, max: 5.0, scaleMin: 1.0, scaleMax: 5.0 },
+      { name: 'Resting cognition', value: 3.2, valueText: '3.2', decimals: 1, unit: '/ 5', min: 3.0, max: 5.0, scaleMin: 1.0, scaleMax: 5.0 },
     ],
     sparkline: [7.2, 7.0, 6.8, 6.5, 6.4, 6.1, 6.0, 5.9, 5.7, 5.6, 5.8, 5.5, 5.6, 5.4],
     sparklineMin: 7.0,
     sparklineMax: 9.0,
-    sparklineLabel: 'Sleep duration (30-day trend in hours)',
+    sparklineLabel: 'Sleep duration (30-day trend)',
+    sparklineUnit: 'h',
     whatChanged: 'Sleep duration has trended downward to an average of 5.8 hours over recent check-ins (recommended baseline: 7.0–9.0 hours).',
-    explanation: 'Sustained sleep restriction impacts central nervous system recovery, cognitive vigilance, and neural repair mechanisms, exacerbating daytime fatigue.',
+    explanation: 'Sustained sleep restriction affects nervous system recovery, focus, and daily energy levels.',
     recs: [
-      'Establish a fixed 10:30 PM wind-down routine and avoid screen exposure 45 minutes prior to sleep.',
-      'Target at least 7.5 hours of continuous bedtime to restore slow-wave restorative sleep.',
-      'Restrict caffeine intake to before 2:00 PM to protect evening adenosine build-up.',
+      'Establish a fixed 10:30 PM wind-down routine and avoid screen exposure 45 minutes before sleep.',
+      'Target at least 7.5 hours of continuous bedtime to support restorative sleep.',
+      'Limit caffeine intake to before 2:00 PM to protect evening sleep onset.',
     ],
     sources: [
       { title: 'Sleep Foundation Guidelines', url: 'https://www.sleepfoundation.org' },
@@ -124,18 +140,19 @@ const SYSTEM_CONFIG: Record<SystemName, SystemConfig> = {
     shortValue: '16 br/min',
     keyMetricName: 'Breathing rate',
     metrics: [
-      { name: 'Breathing rate', value: 16, valueText: '16', unit: 'breaths/min', min: 12, max: 20, scaleMin: 8, scaleMax: 28 },
-      { name: 'SpO2 (Oxygen saturation)', value: 98, valueText: '98', unit: '%', min: 95, max: 100, scaleMin: 90, scaleMax: 100 },
+      { name: 'Breathing rate', value: 16, valueText: '16', decimals: 0, unit: 'breaths/min', min: 12, max: 20, scaleMin: 8, scaleMax: 28 },
+      { name: 'SpO2 (Oxygen saturation)', value: 98, valueText: '98', decimals: 0, unit: '%', min: 95, max: 100, scaleMin: 90, scaleMax: 100 },
     ],
     sparkline: [16, 15, 16, 17, 16, 16, 15, 16, 16, 17, 16, 15, 16, 16],
     sparklineMin: 12,
     sparklineMax: 20,
-    sparklineLabel: 'Breathing rate (30-day breaths/min)',
+    sparklineLabel: 'Breathing rate (30-day trend)',
+    sparklineUnit: 'br/min',
     whatChanged: 'All respiratory indices are stable and within standard clinical baselines.',
-    explanation: 'Pulmonary ventilation, gas exchange, and resting airway resistance are functioning normally with excellent blood oxygenation.',
+    explanation: 'Pulmonary ventilation, gas exchange, and resting airway resistance look steady with healthy blood oxygenation.',
     recs: [
-      'Maintain 30 minutes of daily aerobic walking to preserve vital lung capacity.',
-      'Practice 5 minutes of diaphragmatic breathing daily to support pulmonary elasticity.',
+      'Maintain 30 minutes of daily aerobic walking to preserve lung capacity.',
+      'Practice 5 minutes of slow diaphragmatic breathing daily to support calm ventilation.',
     ],
     sources: [
       { title: 'BTS Pulmonary Guidelines', url: 'https://www.brit-thoracic.org.uk' },
@@ -147,18 +164,19 @@ const SYSTEM_CONFIG: Record<SystemName, SystemConfig> = {
     shortValue: 'ALT 22 U/L',
     keyMetricName: 'ALT liver enzyme',
     metrics: [
-      { name: 'Liver enzymes (ALT)', value: 22, valueText: '22', unit: 'U/L', min: 7, max: 35, scaleMin: 0, scaleMax: 60 },
-      { name: 'Total cholesterol', value: 165, valueText: '165', unit: 'mg/dL', min: 120, max: 200, scaleMin: 100, scaleMax: 250 },
+      { name: 'Liver enzymes (ALT)', value: 22, valueText: '22', decimals: 0, unit: 'U/L', min: 7, max: 35, scaleMin: 0, scaleMax: 60 },
+      { name: 'Total cholesterol', value: 165, valueText: '165', decimals: 0, unit: 'mg/dL', min: 120, max: 200, scaleMin: 100, scaleMax: 250 },
     ],
     sparkline: [22, 23, 21, 22, 24, 22, 21, 23, 22, 22, 21, 23, 22, 22],
     sparklineMin: 7,
     sparklineMax: 35,
-    sparklineLabel: 'ALT liver enzyme (30-day U/L)',
-    whatChanged: 'Hepatic metabolic markers and lipid balance are completely normal.',
-    explanation: 'Transaminase levels indicate absence of hepatocellular stress, and dietary lipid assimilation is healthy.',
+    sparklineLabel: 'ALT liver enzyme (30-day trend)',
+    sparklineUnit: 'U/L',
+    whatChanged: 'Liver enzyme and lipid markers are within normal ranges.',
+    explanation: 'ALT indicates no liver stress, and cholesterol balance is steady.',
     recs: [
-      'Continue consuming high-fiber wholegrains and legumes to nourish microbiome diversity.',
-      'Maintain adequate hydration (2.0L/day) to support hepatic and biliary clearance.',
+      'Keep eating fiber-rich whole grains and legumes to support gut health.',
+      'Maintain consistent daily hydration (around 2.0L/day).',
     ],
     sources: [
       { title: 'ACG Clinical Guidelines', url: 'https://gi.org' },
@@ -170,18 +188,19 @@ const SYSTEM_CONFIG: Record<SystemName, SystemConfig> = {
     shortValue: 'WBC 6.8k',
     keyMetricName: 'WBC count',
     metrics: [
-      { name: 'WBC (Total leukocyte)', value: 6.8, valueText: '6.8', unit: 'x10³/µL', min: 4.5, max: 11.0, scaleMin: 2.0, scaleMax: 15.0 },
-      { name: 'Platelets', value: 220, valueText: '220', unit: 'x10³/µL', min: 150, max: 400, scaleMin: 100, scaleMax: 500 },
+      { name: 'WBC (Total leukocyte)', value: 6.8, valueText: '6.8', decimals: 1, unit: 'x10³/µL', min: 4.5, max: 11.0, scaleMin: 2.0, scaleMax: 15.0 },
+      { name: 'Platelets', value: 220, valueText: '220', decimals: 0, unit: 'x10³/µL', min: 150, max: 400, scaleMin: 100, scaleMax: 500 },
     ],
     sparkline: [7.2, 7.0, 6.9, 7.1, 6.8, 6.9, 6.8, 6.7, 6.8, 6.9, 6.8, 6.8, 6.8, 6.8],
     sparklineMin: 4.5,
     sparklineMax: 11.0,
-    sparklineLabel: 'WBC count (30-day x10³/µL)',
-    whatChanged: 'White blood cell and platelet counts are within normal physiological bounds.',
-    explanation: 'Leukocyte differential shows adequate immune surveillance capacity without evidence of systemic infection or acute inflammation.',
+    sparklineLabel: 'WBC count (30-day trend)',
+    sparklineUnit: 'x10³/µL',
+    whatChanged: 'White blood cell and platelet counts are within normal bounds.',
+    explanation: 'Immune baseline markers show no sign of systemic infection or acute inflammation.',
     recs: [
-      'Adequate sleep remains the most powerful evidence-based contributor to cellular immune defenses.',
-      'Regular moderate aerobic activity supports lymphatic circulation and immune cell migration.',
+      'Prioritizing consistent sleep strongly supports immune defenses.',
+      'Moderate regular walking supports circulation and immune recovery.',
     ],
     sources: [
       { title: 'NIH Immune Health Overview', url: 'https://www.nih.gov' },
@@ -189,22 +208,23 @@ const SYSTEM_CONFIG: Record<SystemName, SystemConfig> = {
     ],
   },
   urinary: {
-    label: 'Kidneys & urinary',
+    label: 'Kidneys and urinary',
     shortValue: 'Cr 0.8 mg/dL',
     keyMetricName: 'Serum creatinine',
     metrics: [
-      { name: 'Serum creatinine', value: 0.8, valueText: '0.8', unit: 'mg/dL', min: 0.5, max: 1.1, scaleMin: 0.2, scaleMax: 1.8 },
-      { name: 'Estimated GFR', value: 95, valueText: '>90', unit: 'mL/min', min: 90, max: 120, scaleMin: 60, scaleMax: 130 },
+      { name: 'Serum creatinine', value: 0.8, valueText: '0.8', decimals: 1, unit: 'mg/dL', min: 0.5, max: 1.1, scaleMin: 0.2, scaleMax: 1.8 },
+      { name: 'Estimated GFR', value: 95, valueText: '>90', decimals: 0, unit: 'mL/min', min: 90, max: 120, scaleMin: 60, scaleMax: 130 },
     ],
     sparkline: [0.8, 0.82, 0.79, 0.8, 0.81, 0.8, 0.79, 0.8, 0.81, 0.8, 0.79, 0.8, 0.8, 0.8],
     sparklineMin: 0.5,
     sparklineMax: 1.1,
-    sparklineLabel: 'Creatinine (30-day mg/dL)',
-    whatChanged: 'Renal filtration markers and fluid homeostasis are optimal.',
-    explanation: 'Serum creatinine and estimated glomerular filtration rate confirm intact renal clearance and healthy tubular function.',
+    sparklineLabel: 'Creatinine (30-day trend)',
+    sparklineUnit: 'mg/dL',
+    whatChanged: 'Kidney filtration markers and hydration balance are optimal.',
+    explanation: 'Creatinine and estimated GFR indicate healthy renal clearance.',
     recs: [
-      'Maintain consistent water intake of 2 to 2.5 liters daily to facilitate tubular clearance.',
-      'Avoid high-sodium processed foods to sustain normal glomerular arteriolar pressure.',
+      'Aim for 2 to 2.5 liters of water spread evenly across the day.',
+      'Keep sodium intake moderate to support healthy kidney filtration.',
     ],
     sources: [
       { title: 'KDIGO Clinical Guidelines', url: 'https://kdigo.org' },
@@ -212,22 +232,23 @@ const SYSTEM_CONFIG: Record<SystemName, SystemConfig> = {
     ],
   },
   musculoskeletal: {
-    label: 'Muscles & bones',
+    label: 'Muscles and bones',
     shortValue: 'Normal',
-    keyMetricName: 'Daily activity & tone',
+    keyMetricName: 'Daily activity and tone',
     metrics: [
-      { name: 'Daily steps average', value: 6200, valueText: '6,200', unit: 'steps', min: 5000, max: 10000, scaleMin: 2000, scaleMax: 14000 },
-      { name: 'Joint mobility index', value: 92, valueText: '92', unit: '/ 100', min: 80, max: 100, scaleMin: 50, scaleMax: 100 },
+      { name: 'Daily steps average', value: 6200, valueText: '6,200', decimals: 0, unit: 'steps', min: 5000, max: 10000, scaleMin: 2000, scaleMax: 14000 },
+      { name: 'Joint mobility index', value: 92, valueText: '92', decimals: 0, unit: '/ 100', min: 80, max: 100, scaleMin: 50, scaleMax: 100 },
     ],
     sparkline: [5800, 6100, 6400, 5900, 6300, 6200, 6500, 6100, 6300, 6200, 6400, 6200, 6300, 6200],
     sparklineMin: 5000,
     sparklineMax: 10000,
     sparklineLabel: 'Daily steps (30-day average)',
-    whatChanged: 'Structural alignment and physical mobility metrics remain within healthy parameters.',
-    explanation: 'Weight-bearing activity and skeletal integrity are supportive; supplementing Vitamin D will further support long-term bone density.',
+    sparklineUnit: 'steps',
+    whatChanged: 'Mobility and daily movement metrics remain steady.',
+    explanation: 'Regular movement supports skeletal strength; restoring Vitamin D will further support bone health.',
     recs: [
-      'Incorporate resistance training 2 to 3 times weekly to maintain bone mineral accrual.',
-      'Perform 10 minutes of daily hip and spinal stretching to reduce joint stiffness.',
+      'Include resistance or bodyweight exercises 2 to 3 times a week.',
+      'Take 10 minutes daily for gentle hip and back mobility work.',
     ],
     sources: [
       { title: 'ACSM Exercise Guidelines', url: 'https://www.acsm.org' },
@@ -239,18 +260,19 @@ const SYSTEM_CONFIG: Record<SystemName, SystemConfig> = {
     shortValue: 'Normal',
     keyMetricName: 'Barrier integrity',
     metrics: [
-      { name: 'Hydration index', value: 82, valueText: '82', unit: '/ 100', min: 70, max: 100, scaleMin: 40, scaleMax: 100 },
-      { name: 'Barrier integrity', value: 94, valueText: '94', unit: '/ 100', min: 80, max: 100, scaleMin: 50, scaleMax: 100 },
+      { name: 'Hydration index', value: 82, valueText: '82', decimals: 0, unit: '/ 100', min: 70, max: 100, scaleMin: 40, scaleMax: 100 },
+      { name: 'Barrier integrity', value: 94, valueText: '94', decimals: 0, unit: '/ 100', min: 80, max: 100, scaleMin: 50, scaleMax: 100 },
     ],
     sparkline: [80, 82, 81, 83, 82, 84, 82, 83, 81, 82, 84, 83, 82, 82],
     sparklineMin: 70,
     sparklineMax: 100,
     sparklineLabel: 'Dermal hydration index (30-day)',
-    whatChanged: 'Cutaneous barrier integrity and tissue turgor are normal.',
-    explanation: 'Stratum corneum hydration and dermal recovery are consistent with healthy epidermal renewal.',
+    sparklineUnit: '/100',
+    whatChanged: 'Skin barrier and hydration markers are normal.',
+    explanation: 'Hydration and barrier status suggest steady skin recovery.',
     recs: [
-      'Apply broad-spectrum SPF 30+ daily to shield dermal elastin from UV photodamage.',
-      'Sustain internal water consumption to support skin barrier resilience.',
+      'Use broad-spectrum SPF 30+ daily during daytime outdoor exposure.',
+      'Keep steady fluid intake to help maintain skin barrier hydration.',
     ],
     sources: [
       { title: 'AAD Skin Care Guidelines', url: 'https://www.aad.org' },
@@ -260,45 +282,140 @@ const SYSTEM_CONFIG: Record<SystemName, SystemConfig> = {
 };
 
 const STATUS_COLOR: Record<SystemStatus, string> = {
-  normal:    'var(--status-normal)',
-  mild:      'var(--status-mild)',
+  normal: 'var(--status-normal)',
+  mild: 'var(--status-mild)',
   attention: 'var(--status-attention)',
 };
 
+const STATUS_DOT: Record<SystemStatus, string> = {
+  normal: 'var(--status-normal-dot)',
+  mild: 'var(--status-mild-dot)',
+  attention: 'var(--status-attention-dot)',
+};
+
 const STATUS_LABEL: Record<SystemStatus, string> = {
-  normal:    'Normal',
-  mild:      'Mild concern',
+  normal: 'Normal',
+  mild: 'Mild concern',
   attention: 'Needs attention',
 };
 
-/* ── Reference Range Bar Component ─────────────────────────────────────────── */
+function formatTwinTitle(rawName?: string | null): string {
+  const clean = (rawName || '').trim();
+  if (!clean) return 'Health twin';
+  const capitalized = clean.charAt(0).toUpperCase() + clean.slice(1);
+  return `${capitalized}'s health twin`;
+}
+
+function AnimatedNumber({
+  target,
+  decimals = 0,
+  prefix = '',
+  durationMs = 520,
+}: {
+  target: number;
+  decimals?: number;
+  prefix?: string;
+  durationMs?: number;
+}) {
+  const prefersReduced = useReducedMotion();
+  const [val, setVal] = useState(prefersReduced ? target : 0);
+
+  useEffect(() => {
+    if (prefersReduced) {
+      setVal(target);
+      return;
+    }
+    const start = performance.now();
+    let raf = 0;
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / durationMs);
+      const eased = 1 - Math.pow(1 - t, 3);
+      setVal(eased * target);
+      if (t < 1) raf = requestAnimationFrame(tick);
+      else setVal(target);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [target, durationMs, prefersReduced]);
+
+  const formatted =
+    decimals > 0
+      ? val.toFixed(decimals)
+      : Math.round(val).toLocaleString('en-US');
+
+  return (
+    <>
+      {prefix}
+      {formatted}
+    </>
+  );
+}
 
 function ReferenceRangeBar({
   metric,
   status,
+  resetKey,
 }: {
   metric: ClinicalMetric;
   status: SystemStatus;
+  resetKey: string;
 }) {
+  const prefersReduced = useReducedMotion();
   const range = metric.scaleMax - metric.scaleMin || 1;
   const leftPct = Math.max(0, Math.min(100, ((metric.min - metric.scaleMin) / range) * 100));
   const widthPct = Math.max(8, Math.min(100 - leftPct, ((metric.max - metric.min) / range) * 100));
   const valPct = Math.max(2, Math.min(98, ((metric.value - metric.scaleMin) / range) * 100));
   const isOutOfRange = metric.value < metric.min || metric.value > metric.max;
-  const markerColor = isOutOfRange ? (status === 'attention' ? 'var(--status-attention)' : 'var(--status-mild)') : 'var(--status-normal)';
+  const markerColor = isOutOfRange
+    ? status === 'attention'
+      ? 'var(--status-attention-dot)'
+      : 'var(--status-mild-dot)'
+    : 'var(--status-normal-dot)';
+  const labelColor = isOutOfRange
+    ? status === 'attention'
+      ? 'var(--status-attention)'
+      : 'var(--status-mild)'
+    : 'var(--status-normal)';
+
+  const isPrefixGreater = metric.valueText.startsWith('>');
 
   return (
-    <div style={{ marginBottom: 12 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 4 }}>
-        <span style={{ fontSize: '13px', fontWeight: 500, color: 'var(--text-primary)' }}>{metric.name}</span>
-        <span style={{ fontSize: '13px', fontWeight: 600, color: isOutOfRange ? markerColor : 'var(--text-primary)', fontVariantNumeric: 'tabular-nums' }}>
-          {metric.valueText} <span style={{ fontSize: '12px', fontWeight: 400, color: 'var(--text-secondary)' }}>{metric.unit}</span>
+    <div style={{ marginBottom: 14 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 6 }}>
+        <span style={{ fontSize: '13.5px', fontWeight: 500, color: 'var(--text-primary)' }}>
+          {metric.name}
+        </span>
+        <span
+          style={{
+            fontSize: '13.5px',
+            fontWeight: 600,
+            color: isOutOfRange ? labelColor : 'var(--text-primary)',
+            fontVariantNumeric: 'tabular-nums',
+          }}
+        >
+          <AnimatedNumber
+            key={resetKey + metric.name}
+            target={isPrefixGreater ? 90 : metric.value}
+            decimals={metric.decimals ?? 0}
+            prefix={isPrefixGreater ? '>' : ''}
+            durationMs={620}
+          />{' '}
+          <span style={{ fontSize: '12px', fontWeight: 400, color: 'var(--text-secondary)' }}>
+            {metric.unit}
+          </span>
         </span>
       </div>
 
-      {/* Thin Horizontal Clinical Reference Track Bar */}
-      <div style={{ position: 'relative', height: 6, background: 'var(--raised)', borderRadius: 3, width: '100%', overflow: 'hidden' }}>
-        {/* Shaded Normal Range Band */}
+      {/* Track bar with transform-based marker slide (spring ~700ms) */}
+      <div
+        style={{
+          position: 'relative',
+          height: 8,
+          background: 'rgba(20, 24, 43, 0.08)',
+          borderRadius: 9999,
+          width: '100%',
+        }}
+      >
         <div
           style={{
             position: 'absolute',
@@ -306,520 +423,796 @@ function ReferenceRangeBar({
             width: `${widthPct}%`,
             top: 0,
             bottom: 0,
-            background: 'rgba(63, 182, 139, 0.22)',
-            borderRadius: 2,
+            background: 'rgba(22, 163, 74, 0.22)',
+            borderRadius: 9999,
           }}
         />
-        {/* User Value Marker Pip */}
-        <div
+        <motion.div
+          key={resetKey + metric.name}
+          initial={prefersReduced ? { left: `calc(${valPct}% - 5px)` } : { left: '0%' }}
+          animate={{ left: `calc(${valPct}% - 5px)` }}
+          transition={
+            prefersReduced
+              ? { duration: 0.15 }
+              : { type: 'spring', stiffness: 120, damping: 18, mass: 0.9 }
+          }
           style={{
             position: 'absolute',
-            left: `calc(${valPct}% - 3px)`,
-            top: 0,
-            width: 6,
-            height: 6,
+            top: -1,
+            width: 10,
+            height: 10,
             borderRadius: '50%',
             background: markerColor,
-            boxShadow: `0 0 4px ${markerColor}`,
+            border: '2px solid #FFFFFF',
+            boxShadow: '0 2px 6px rgba(20, 24, 43, 0.22)',
           }}
         />
       </div>
 
-      {/* Subtext with reference boundaries */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: 'var(--text-secondary)', marginTop: 3 }}>
-        <span>Normal: {metric.min} – {metric.max} {metric.unit}</span>
-        <span style={{ color: isOutOfRange ? markerColor : 'var(--status-normal)', fontWeight: 500 }}>
-          {isOutOfRange ? (metric.value < metric.min ? 'Below target' : 'Elevated') : 'Within normal range'}
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          fontSize: '12px',
+          color: 'var(--text-secondary)',
+          marginTop: 5,
+        }}
+      >
+        <span>
+          Normal: {metric.min}–{metric.max} {metric.unit}
+        </span>
+        <span style={{ color: labelColor, fontWeight: 500 }}>
+          {isOutOfRange ? (metric.value < metric.min ? 'Below target' : 'Elevated') : 'Within range'}
         </span>
       </div>
     </div>
   );
 }
 
-/* ── Dashboard Page Component ──────────────────────────────────────────────── */
+const fadeUpVariants = {
+  hidden: { opacity: 0, y: 16 },
+  visible: (i: number) => ({
+    opacity: 1,
+    y: 0,
+    transition: {
+      duration: 0.45,
+      delay: Math.min(i * 0.07, 0.28),
+      ease: 'easeOut' as const,
+    },
+  }),
+};
 
 export default function DashboardPage() {
   const { profile, token } = useAuth();
-  const [twinStatus,    setTwinStatus]    = useState<SystemStatusMap | null>(null);
-  const [reasons,       setReasons]       = useState<SystemReasons>({});
-  const [selectedSys,   setSelectedSys]   = useState<SystemName | null>('circulatory');
-  const [loading,       setLoading]       = useState(true);
-  const [lastUpdated,   setLastUpdated]   = useState<Date | null>(null);
-  const [trendAlerts,   setTrendAlerts]   = useState<{ metric: string; message: string; severity: string; system: SystemName }[]>([]);
+  const [twinStatus, setTwinStatus] = useState<SystemStatusMap | null>(null);
+  const [reasons, setReasons] = useState<SystemReasons>({});
+  const [selectedSys, setSelectedSys] = useState<SystemName | null>('circulatory');
+  const [hoveredListSys, setHoveredListSys] = useState<SystemName | null>(null);
+  const [rippleSystem, setRippleSystem] = useState<SystemName | null>(null);
+  const [restingHR, setRestingHR] = useState<number>(74);
+  const [loading, setLoading] = useState(true);
+  const [justUpdated, setJustUpdated] = useState(false);
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const [trendAlerts, setTrendAlerts] = useState<
+    { metric: string; message: string; severity: string; system: SystemName }[]
+  >([]);
   const [dismissedAlerts, setDismissedAlerts] = useState<number[]>([]);
 
-  const fetchTwin = useCallback(async () => {
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const rip = sessionStorage.getItem('tc_ripple_system') as SystemName | null;
+    if (rip && SYSTEM_CONFIG[rip]) {
+      setSelectedSys(rip);
+      setRippleSystem(rip);
+      sessionStorage.removeItem('tc_ripple_system');
+      const timer = setTimeout(() => setRippleSystem(null), 1600);
+      return () => clearTimeout(timer);
+    }
+  }, []);
+
+  const fetchTwin = useCallback(async (isManualRefresh = false) => {
     if (!profile || !token) return;
     setLoading(true);
     try {
-      const res  = await fetch(`/api/twin/${profile.id}`, { headers: { authorization: `Bearer ${token}` } });
+      const res = await fetch(`/api/twin/${profile.id}`, {
+        headers: { authorization: `Bearer ${token}` },
+      });
       const json = await res.json();
       if (json.data) {
         const { reasons: r, updatedAt, id, profileId, ...statuses } = json.data;
+        void id;
+        void profileId;
         setTwinStatus(statuses as SystemStatusMap);
-        setReasons(r || {});
+        setReasons(typeof r === 'string' ? JSON.parse(r) : r || {});
         setLastUpdated(updatedAt ? new Date(updatedAt) : null);
+        if (isManualRefresh) {
+          setJustUpdated(true);
+          setTimeout(() => setJustUpdated(false), 3000);
+        }
       }
-    } catch {}
-    finally { setLoading(false); }
+    } catch {
+      /* ignore */
+    } finally {
+      setLoading(false);
+    }
   }, [profile, token]);
 
   const fetchTrends = useCallback(async () => {
     if (!profile || !token) return;
     try {
-      const res  = await fetch(`/api/check-ins?profileId=${profile.id}&limit=14`, { headers: { authorization: `Bearer ${token}` } });
+      const res = await fetch(`/api/check-ins?profileId=${profile.id}&limit=14`, {
+        headers: { authorization: `Bearer ${token}` },
+      });
       const json = await res.json();
-      if (json.data?.length >= 5) {
-        const { detectTrends } = await import('@/lib/rulesEngine');
-        setTrendAlerts(detectTrends(json.data) as typeof trendAlerts);
+      if (json.data?.length) {
+        const latestHR = json.data.find((c: { restingHR?: number | null }) => c.restingHR)?.restingHR;
+        if (latestHR) setRestingHR(latestHR);
+        if (json.data.length >= 5) {
+          const { detectTrends } = await import('@/lib/rulesEngine');
+          setTrendAlerts(detectTrends(json.data) as typeof trendAlerts);
+        }
       }
-    } catch {}
+    } catch {
+      /* ignore */
+    }
   }, [profile, token]);
 
-  useEffect(() => { fetchTwin(); fetchTrends(); }, [fetchTwin, fetchTrends]);
+  useEffect(() => {
+    fetchTwin(false);
+    fetchTrends();
+  }, [fetchTwin, fetchTrends]);
 
-  const countBy = (s: SystemStatus) =>
-    twinStatus ? Object.values(twinStatus).filter(v => v === s).length : 0;
+  const getStatus = (sys: SystemName): SystemStatus =>
+    twinStatus?.[sys] ||
+    (sys === 'circulatory' || sys === 'endocrine' || sys === 'nervous' ? 'mild' : 'normal');
 
-  // Flagged systems: attention or mild
-  const flaggedSystems = twinStatus
-    ? (Object.entries(twinStatus) as [SystemName, SystemStatus][])
-        .filter(([, v]) => v === 'attention' || v === 'mild')
-        .sort((a, b) => (a[1] === 'attention' ? -1 : 1))
-    : [
-        ['circulatory', 'mild'] as [SystemName, SystemStatus],
-        ['endocrine', 'mild'] as [SystemName, SystemStatus],
-        ['nervous', 'mild'] as [SystemName, SystemStatus],
-      ];
+  const flaggedSystems = (Object.keys(SYSTEM_CONFIG) as SystemName[])
+    .filter((sys) => getStatus(sys) !== 'normal')
+    .sort((a, b) => (getStatus(a) === 'attention' ? -1 : getStatus(b) === 'attention' ? 1 : 0));
 
-  // Systems sorted with flagged systems first, then normal systems
+  const normalCount = (Object.keys(SYSTEM_CONFIG) as SystemName[]).length - flaggedSystems.length;
+
   const sortedSystemEntries = (Object.keys(SYSTEM_CONFIG) as SystemName[]).sort((a, b) => {
-    const stA = twinStatus?.[a] || (a === 'circulatory' || a === 'endocrine' || a === 'nervous' ? 'mild' : 'normal');
-    const stB = twinStatus?.[b] || (b === 'circulatory' || b === 'endocrine' || b === 'nervous' ? 'mild' : 'normal');
     const rank: Record<SystemStatus, number> = { attention: 3, mild: 2, normal: 1 };
-    return rank[stB] - rank[stA];
+    return rank[getStatus(b)] - rank[getStatus(a)];
   });
 
   const selectedInfo = selectedSys ? SYSTEM_CONFIG[selectedSys] : null;
-  const selectedStatus: SystemStatus = selectedSys
-    ? (twinStatus?.[selectedSys] || (selectedSys === 'circulatory' || selectedSys === 'endocrine' || selectedSys === 'nervous' ? 'mild' : 'normal'))
-    : 'normal';
-  const selectedReasons = selectedSys ? (reasons[selectedSys] || []) : [];
+  const selectedStatus: SystemStatus = selectedSys ? getStatus(selectedSys) : 'normal';
+  const selectedReasons = selectedSys ? reasons[selectedSys] || [] : [];
 
-  const fmt = (d: Date) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) +
-    ', ' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  const fmt = (d: Date) =>
+    d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) +
+    ', ' +
+    d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
   const activeTrends = trendAlerts.filter((_, i) => !dismissedAlerts.includes(i));
 
   return (
-    <div style={{ maxWidth: 1200, margin: '0 auto', padding: '16px 24px 20px', boxSizing: 'border-box', width: '100%' }}>
-
-      {/* ── Page Header ── */}
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 12 }}>
+    <div style={{ maxWidth: 1220, margin: '0 auto', padding: '20px 24px 36px', width: '100%' }}>
+      {/* ── Glass Page Header (solid navy title, no overlapping bar) ── */}
+      <motion.div
+        custom={0}
+        initial="hidden"
+        animate="visible"
+        variants={fadeUpVariants}
+        className="tc-glass mb-5 px-6 py-5"
+        style={{
+          display: 'flex',
+          alignItems: 'flex-start',
+          justifyContent: 'space-between',
+          gap: 16,
+          flexWrap: 'wrap',
+        }}
+      >
         <div>
-          <h1 className="tc-page-title" style={{ fontSize: '1.45rem', fontWeight: 600 }}>
-            {profile?.name ? `${profile.name}'s health twin` : 'Health twin'}
+          <h1
+            className="tc-page-title"
+            style={{ color: '#14182B', fontWeight: 600 }}
+          >
+            {formatTwinTitle(profile?.name)}
           </h1>
-          <p className="tc-caption" style={{ marginTop: 2, fontSize: '12px' }}>
-            {lastUpdated ? `Last updated ${fmt(lastUpdated)}` : 'Demo health profile · Baseline verified'}
+          <p className="tc-caption mt-1 mb-0">
+            {lastUpdated ? `Last updated ${fmt(lastUpdated)}` : 'Baseline health profile'}
           </p>
 
-          {/* Clinical Header Summary: "3 systems need a look, 6 normal" with direct links */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: '13px', fontWeight: 500, color: 'var(--text-primary)' }}>
-              3 systems need a look, 6 normal:
+          <motion.div
+            custom={1}
+            initial="hidden"
+            animate="visible"
+            variants={fadeUpVariants}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              marginTop: 12,
+              flexWrap: 'wrap',
+            }}
+          >
+            <span style={{ fontSize: '13.5px', fontWeight: 500, color: 'var(--text-primary)' }}>
+              {flaggedSystems.length === 0 ? (
+                <>
+                  All <AnimatedNumber target={normalCount} /> systems look normal
+                </>
+              ) : (
+                <>
+                  <AnimatedNumber target={flaggedSystems.length} />{' '}
+                  {flaggedSystems.length === 1 ? 'system needs' : 'systems need'} a look,{' '}
+                  <AnimatedNumber target={normalCount} /> normal
+                </>
+              )}
             </span>
-            {flaggedSystems.map(([sys, st]) => (
-              <button
-                key={sys}
-                onClick={() => setSelectedSys(sys)}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  padding: '2px 8px',
-                  borderRadius: 'var(--radius)',
-                  background: selectedSys === sys ? 'var(--accent-subtle)' : 'var(--raised)',
-                  border: `1px solid ${selectedSys === sys ? 'var(--accent)' : 'var(--border)'}`,
-                  cursor: 'pointer',
-                  fontSize: '12px',
-                  fontWeight: 500,
-                  color: selectedSys === sys ? 'var(--accent)' : STATUS_COLOR[st],
-                  transition: 'all 120ms ease',
-                }}
-              >
-                <span className={`tc-status-dot ${st}`} style={{ width: 6, height: 6 }} />
-                <span>{SYSTEM_CONFIG[sys].label}</span>
-              </button>
-            ))}
-          </div>
+            {flaggedSystems.map((sys) => {
+              const st = getStatus(sys);
+              const active = selectedSys === sys;
+              return (
+                <motion.button
+                  key={sys}
+                  type="button"
+                  whileHover={{ y: -2 }}
+                  whileTap={{ scale: 0.98 }}
+                  onClick={() => setSelectedSys(sys)}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    padding: '5px 12px',
+                    borderRadius: 9999,
+                    background: active ? 'var(--accent)' : 'rgba(255, 255, 255, 0.88)',
+                    border: `1px solid ${active ? 'var(--accent)' : 'rgba(255, 255, 255, 0.96)'}`,
+                    cursor: 'pointer',
+                    fontSize: '12px',
+                    fontWeight: 500,
+                    color: active ? '#FFFFFF' : STATUS_COLOR[st],
+                    boxShadow: '0 2px 10px rgba(60, 80, 160, 0.08)',
+                    transition: 'background 200ms ease, color 200ms ease',
+                  }}
+                >
+                  <span
+                    className={`tc-status-dot ${st}`}
+                    style={{ width: 7, height: 7, background: active ? '#FFFFFF' : STATUS_DOT[st] }}
+                  />
+                  {SYSTEM_CONFIG[sys].label}
+                </motion.button>
+              );
+            })}
+          </motion.div>
         </div>
 
-        <button onClick={fetchTwin} className="tc-btn-secondary" disabled={loading} style={{ fontSize: '12px', padding: '5px 10px' }}>
-          <RefreshCw size={12} style={{ ...(loading ? { animation: 'spin 1s linear infinite' } : {}) }} />
-          {loading ? 'Refreshing…' : 'Refresh data'}
-        </button>
-      </div>
+        <div className="flex flex-col items-end gap-1.5">
+          <motion.button
+            type="button"
+            whileHover={{ y: -2 }}
+            whileTap={{ scale: 0.98 }}
+            onClick={() => fetchTwin(true)}
+            className="tc-btn-secondary"
+            disabled={loading}
+            style={{ fontSize: '13px', padding: '9px 16px' }}
+          >
+            <RefreshCw size={14} className={loading ? 'tc-spin' : ''} />
+            {loading ? 'Refreshing…' : 'Refresh data'}
+          </motion.button>
 
-      {/* ── Trend Alerts (Dismissible) ── */}
+          <AnimatePresence>
+            {justUpdated && (
+              <motion.span
+                initial={{ opacity: 0, y: -4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.25 }}
+                className="inline-flex items-center gap-1 text-xs font-medium"
+                style={{ color: 'var(--status-normal)' }}
+              >
+                <Check size={12} /> Updated just now
+              </motion.span>
+            )}
+          </AnimatePresence>
+        </div>
+      </motion.div>
+
+      {/* ── Trend Alerts ── */}
       {activeTrends.length > 0 && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 12 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 18 }}>
           {activeTrends.map((alert, i) => (
-            <div key={i} style={{
-              display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12,
-              padding: '8px 12px', borderRadius: 'var(--radius)',
-              background: alert.severity === 'warning' ? 'var(--status-mild-bg)' : 'var(--accent-subtle)',
-              border: `1px solid ${alert.severity === 'warning' ? 'rgba(224,169,59,0.25)' : 'var(--accent-border)'}`,
-            }}>
-              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
-                {alert.severity === 'warning'
-                  ? <TrendingUp size={14} style={{ color: 'var(--status-mild)', marginTop: 2, flexShrink: 0 }} />
-                  : <TrendingDown size={14} style={{ color: 'var(--accent)', marginTop: 2, flexShrink: 0 }} />}
-                <p style={{ fontSize: '12.5px', color: 'var(--text-primary)', margin: 0 }}>
+            <motion.div
+              key={i}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.25 }}
+              style={{
+                display: 'flex',
+                alignItems: 'flex-start',
+                justifyContent: 'space-between',
+                gap: 12,
+                padding: '12px 16px',
+                borderRadius: 18,
+                background:
+                  alert.severity === 'warning'
+                    ? 'rgba(255, 250, 235, 0.92)'
+                    : 'rgba(255, 255, 255, 0.88)',
+                border:
+                  alert.severity === 'warning'
+                    ? '1px solid rgba(217, 119, 6, 0.28)'
+                    : '1px solid rgba(255, 255, 255, 0.96)',
+                boxShadow: 'var(--shadow-soft)',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+                {alert.severity === 'warning' ? (
+                  <TrendingUp size={16} style={{ color: 'var(--status-mild)', marginTop: 3, flexShrink: 0 }} />
+                ) : (
+                  <TrendingDown size={16} style={{ color: 'var(--accent)', marginTop: 3, flexShrink: 0 }} />
+                )}
+                <p style={{ fontSize: '13.5px', color: 'var(--text-primary)', margin: 0 }}>
                   <strong style={{ fontWeight: 600 }}>{alert.metric}:</strong> {alert.message}
                 </p>
               </div>
-              <button onClick={() => setDismissedAlerts(d => [...d, i])}
-                style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', fontSize: '0.9rem', lineHeight: 1, flexShrink: 0, padding: '0 2px' }}>
-                ×
+              <button
+                type="button"
+                aria-label="Dismiss alert"
+                onClick={() => setDismissedAlerts((d) => [...d, i])}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  cursor: 'pointer',
+                  color: 'var(--text-secondary)',
+                  padding: 2,
+                  flexShrink: 0,
+                }}
+              >
+                <X size={16} />
               </button>
-            </div>
+            </motion.div>
           ))}
         </div>
       )}
 
-      {/* ── Main Two-Column Layout (Matching Card Heights) ── */}
+      {/* ── Main Two-Column Layout ── */}
       <div className="tc-dashboard-grid">
-
-        {/* Left – Body Diagram + Sorted System List */}
-        <div
-          className="tc-card"
+        {/* Left – Larger Body Figure (~85% card height) + Non-truncating System List */}
+        <motion.div
+          custom={2}
+          initial="hidden"
+          animate="visible"
+          variants={fadeUpVariants}
+          className="tc-glass"
           style={{
-            padding: '16px 14px',
+            padding: '20px 18px',
             display: 'flex',
             flexDirection: 'column',
             justifyContent: 'space-between',
-            height: 520,
-            boxSizing: 'border-box',
+            minHeight: 540,
           }}
         >
-          <div className="tc-diagram-card-inner">
-
-            {/* Anatomical SVG Diagram */}
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+          <div className="tc-diagram-card-inner" style={{ flex: 1 }}>
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                minHeight: 460,
+              }}
+            >
               <BodyDiagram
                 statuses={twinStatus || { circulatory: 'mild', endocrine: 'mild', nervous: 'mild' }}
                 onSelectSystem={setSelectedSys}
                 selectedSystem={selectedSys}
+                hoveredSystem={hoveredListSys}
+                restingHR={restingHR}
+                rippleSystem={rippleSystem}
               />
             </div>
 
-            {/* Primary System Selector List (Sentence case, 13px medium header, flagged on top) */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-              <p style={{ fontSize: '13px', fontWeight: 500, color: 'var(--text-secondary)', marginBottom: 6, paddingLeft: 4 }}>
+            {/* Full-name two-line system selector list (ZERO truncation!) */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <p
+                style={{
+                  fontSize: '13px',
+                  fontWeight: 600,
+                  color: 'var(--text-secondary)',
+                  margin: '0 0 6px',
+                  paddingLeft: 10,
+                }}
+              >
                 Body systems
               </p>
               {sortedSystemEntries.map((sys) => {
                 const info = SYSTEM_CONFIG[sys];
-                const st: SystemStatus = twinStatus?.[sys] || (sys === 'circulatory' || sys === 'endocrine' || sys === 'nervous' ? 'mild' : 'normal');
+                const st = getStatus(sys);
                 const active = selectedSys === sys;
                 return (
-                  <button
+                  <motion.button
                     key={sys}
+                    type="button"
+                    whileHover={{ x: 2 }}
+                    whileTap={{ scale: 0.98 }}
+                    onMouseEnter={() => setHoveredListSys(sys)}
+                    onMouseLeave={() => setHoveredListSys(null)}
                     onClick={() => setSelectedSys(active ? null : sys)}
                     style={{
                       display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
+                      alignItems: 'flex-start',
+                      gap: 9,
                       width: '100%',
-                      padding: '6px 8px',
-                      borderRadius: 'var(--radius)',
-                      background: active ? 'var(--raised)' : 'transparent',
-                      borderLeft: active ? '2px solid var(--accent)' : '2px solid transparent',
-                      paddingLeft: active ? 6 : 8,
-                      border: 'none',
+                      padding: '8px 11px',
+                      borderRadius: 14,
+                      background: active ? 'rgba(255, 255, 255, 0.94)' : 'transparent',
+                      border: active
+                        ? '1px solid rgba(47, 91, 234, 0.30)'
+                        : '1px solid transparent',
+                      boxShadow: active ? '0 4px 14px rgba(60, 80, 160, 0.10)' : 'none',
                       cursor: 'pointer',
                       textAlign: 'left',
-                      transition: 'background 100ms',
-                    }}
-                    onMouseEnter={(e) => {
-                      if (!active) (e.currentTarget as HTMLButtonElement).style.background = 'var(--raised)';
-                    }}
-                    onMouseLeave={(e) => {
-                      if (!active) (e.currentTarget as HTMLButtonElement).style.background = 'transparent';
+                      transition: 'background 150ms ease, border-color 150ms ease',
                     }}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
+                    <span
+                      className={`tc-status-dot ${st}`}
+                      style={{ marginTop: 6 }}
+                    />
+                    <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
                       <span
                         style={{
-                          width: 7,
-                          height: 7,
-                          borderRadius: '50%',
-                          background: STATUS_COLOR[st],
-                          flexShrink: 0,
+                          fontSize: '13px',
+                          lineHeight: 1.25,
+                          color: 'var(--text-primary)',
+                          fontWeight: active ? 600 : 500,
                         }}
-                      />
-                      <span style={{
-                        fontSize: '13px',
-                        color: active ? 'var(--text-primary)' : 'var(--text-secondary)',
-                        fontWeight: active ? 600 : 400,
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                      }}>
+                      >
                         {info.label}
                       </span>
-                    </div>
-                    {/* Short right-aligned clinical value */}
-                    <span style={{
-                      fontSize: '12px',
-                      color: active ? 'var(--accent)' : 'var(--text-secondary)',
-                      fontWeight: 400,
-                      fontVariantNumeric: 'tabular-nums',
-                      flexShrink: 0,
-                      marginLeft: 4,
-                    }}>
-                      {info.shortValue}
+                      <span
+                        style={{
+                          fontSize: '11.5px',
+                          lineHeight: 1.35,
+                          color: active ? 'var(--accent)' : 'var(--text-secondary)',
+                          fontVariantNumeric: 'tabular-nums',
+                          marginTop: 1,
+                        }}
+                      >
+                        {info.shortValue}
+                      </span>
                     </span>
-                  </button>
+                  </motion.button>
                 );
               })}
             </div>
           </div>
 
-          <div style={{ borderTop: '1px solid var(--border)', paddingTop: 8, marginTop: 8 }}>
+          <div
+            style={{
+              borderTop: '1px solid var(--border-subtle)',
+              paddingTop: 10,
+              marginTop: 12,
+            }}
+          >
             <span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
-              Click any organ or system above to inspect biomarkers and guidance.
+              Hover or select any system to highlight its organ and inspect details.
             </span>
           </div>
-        </div>
+        </motion.div>
 
-        {/* Right – Comprehensive Clinical Detail Panel */}
-        <div
-          className="tc-card"
+        {/* Right – Readable Clinical Detail Panel with Skeleton & AnimatePresence */}
+        <motion.div
+          custom={3}
+          initial="hidden"
+          animate="visible"
+          variants={fadeUpVariants}
+          className="tc-surface-readable"
           style={{
-            height: 520,
+            minHeight: 540,
             display: 'flex',
             flexDirection: 'column',
             justifyContent: 'flex-start',
             overflowY: 'auto',
-            padding: '16px 20px',
-            boxSizing: 'border-box',
           }}
         >
-          {!selectedSys ? (
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', textAlign: 'center', gap: 10 }}>
-              <p style={{ color: 'var(--text-secondary)', fontSize: '14px', maxWidth: 360 }}>
-                Select a body system from the diagram or list to inspect clinical metrics, 30-day sparklines, and recommendations.
-              </p>
-              <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-                {flaggedSystems.map(([sys, st]) => (
-                  <button
-                    key={sys}
-                    onClick={() => setSelectedSys(sys)}
-                    className="tc-btn-secondary"
-                    style={{ fontSize: '12px', padding: '6px 10px', color: STATUS_COLOR[st] }}
-                  >
-                    View {SYSTEM_CONFIG[sys].label}
-                  </button>
-                ))}
+          {loading && !twinStatus ? (
+            <div className="space-y-4">
+              <Skeleton height={28} width="52%" />
+              <Skeleton height={16} width="28%" />
+              <div className="pt-3 space-y-3">
+                <Skeleton height={14} width="45%" />
+                <Skeleton height={34} width="100%" />
+                <Skeleton height={34} width="100%" />
               </div>
+              <Skeleton height={140} width="100%" radius={16} />
+              <Skeleton height={16} width="90%" />
+              <Skeleton height={16} width="78%" />
             </div>
-          ) : selectedInfo ? (
-            <div className="tc-fadein" key={selectedSys} style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
-
-              {/* Panel Header */}
-              <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 14 }}>
-                <div>
-                  <h2 className="tc-section-title" style={{ fontSize: '1.2rem', fontWeight: 600, margin: 0 }}>
-                    {selectedInfo.label}
-                  </h2>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4 }}>
-                    <span style={{ width: 8, height: 8, borderRadius: '50%', background: STATUS_COLOR[selectedStatus], display: 'inline-block' }} />
-                    <span style={{ fontSize: '13px', color: STATUS_COLOR[selectedStatus], fontWeight: 500 }}>
-                      {STATUS_LABEL[selectedStatus]}
-                    </span>
-                  </div>
-                </div>
-                <button
-                  onClick={() => setSelectedSys(null)}
+          ) : (
+            <AnimatePresence mode="wait">
+              {!selectedSys ? (
+                <motion.div
+                  key="empty"
+                  initial={{ opacity: 0, x: 10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -10 }}
+                  transition={{ duration: 0.22, ease: 'easeOut' }}
                   style={{
-                    background: 'none',
-                    border: 'none',
-                    cursor: 'pointer',
-                    color: 'var(--text-secondary)',
-                    fontSize: '1.25rem',
-                    padding: '0 4px',
-                    lineHeight: 1,
-                  }}
-                  title="Close detail"
-                >
-                  ×
-                </button>
-              </div>
-
-              {/* ── Key Metrics with Reference Range Bars ── */}
-              <div style={{ marginBottom: 14 }}>
-                <p style={{ fontSize: '13px', fontWeight: 500, color: 'var(--text-secondary)', marginBottom: 8 }}>
-                  Key biomarkers & reference ranges
-                </p>
-                {selectedInfo.metrics.map((m) => (
-                  <ReferenceRangeBar key={m.name} metric={m} status={selectedStatus} />
-                ))}
-              </div>
-
-              {/* ── 30-Day Trend Sparkline ── */}
-              {selectedInfo.sparkline && (
-                <div style={{ marginBottom: 14 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 4 }}>
-                    <span style={{ fontSize: '12px', fontWeight: 500, color: 'var(--text-secondary)' }}>
-                      {selectedInfo.sparklineLabel || '30-day recorded trend'}
-                    </span>
-                    <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>Last 30 days</span>
-                  </div>
-                  <SparklineChart
-                    values={selectedInfo.sparkline}
-                    normalMin={selectedInfo.sparklineMin}
-                    normalMax={selectedInfo.sparklineMax}
-                    height={44}
-                  />
-                </div>
-              )}
-
-              {/* Divider sits directly on panel (No nested inset box) */}
-              <hr style={{ border: 'none', borderTop: '1px solid var(--border)', margin: '12px 0 14px' }} />
-
-              {/* ── Why this status / Clinical Explanation ── */}
-              <div style={{ marginBottom: 14 }}>
-                <p style={{ fontSize: '13px', fontWeight: 500, color: 'var(--text-secondary)', marginBottom: 6 }}>
-                  Clinical status context
-                </p>
-                {selectedStatus !== 'normal' ? (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    <p style={{ fontSize: '13px', color: 'var(--text-primary)', lineHeight: 1.5, margin: 0 }}>
-                      <strong style={{ fontWeight: 600 }}>What changed:</strong> {selectedInfo.whatChanged}
-                    </p>
-                    <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.5, margin: 0 }}>
-                      {selectedInfo.explanation}
-                    </p>
-                  </div>
-                ) : (
-                  <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.5, margin: 0 }}>
-                    {selectedInfo.explanation}{' '}
-                    <Link href="/reports" style={{ color: 'var(--accent)', textDecoration: 'none' }}>
-                      Review lab reports
-                    </Link>
-                  </p>
-                )}
-              </div>
-
-              {/* ── Specific Recommendations Tied to Data ── */}
-              <div style={{ marginBottom: 14 }}>
-                <p style={{ fontSize: '13px', fontWeight: 500, color: 'var(--text-secondary)', marginBottom: 8 }}>
-                  Evidence-based recommendations
-                </p>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  {selectedInfo.recs.map((rec, i) => (
-                    <div key={i} style={{ display: 'flex', gap: 8, fontSize: '13px', color: 'var(--text-primary)', lineHeight: 1.5 }}>
-                      <ChevronRight size={14} style={{ color: 'var(--accent)', marginTop: 3, flexShrink: 0 }} />
-                      <span>{rec}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* ── Sources (One line in secondary text, separated by commas, with each one a link. No middle dots.) ── */}
-              <div style={{ fontSize: '12px', color: 'var(--text-secondary)', lineHeight: 1.5, marginTop: 'auto', paddingTop: 8 }}>
-                Sources:{' '}
-                {selectedInfo.sources.map((src, i) => (
-                  <React.Fragment key={src.url}>
-                    <a
-                      href={src.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      style={{ color: 'var(--text-secondary)', textDecoration: 'underline', textUnderlineOffset: 2 }}
-                      onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--accent)')}
-                      onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--text-secondary)')}
-                    >
-                      {src.title}
-                    </a>
-                    {i < selectedInfo.sources.length - 1 ? ', ' : ''}
-                  </React.Fragment>
-                ))}
-              </div>
-
-              {/* ── Primary Action Button (Normal weight 500, auto width, left-aligned) ── */}
-              <Link
-                href="/assistant"
-                style={{ textDecoration: 'none', display: 'inline-block', marginTop: 14 }}
-                onClick={() => {
-                  if (typeof window !== 'undefined') {
-                    sessionStorage.setItem('tc_assistant_prefill', `Tell me about my ${selectedInfo.label.toLowerCase()} system status and recommendations`);
-                  }
-                }}
-              >
-                <button
-                  className="tc-btn-secondary"
-                  style={{
-                    width: 'auto',
-                    fontWeight: 500,
-                    padding: '7px 14px',
-                    fontSize: '13px',
-                    display: 'inline-flex',
+                    display: 'flex',
+                    flexDirection: 'column',
                     alignItems: 'center',
-                    gap: 7,
+                    justifyContent: 'center',
+                    flex: 1,
+                    textAlign: 'center',
+                    gap: 12,
+                    minHeight: 420,
                   }}
                 >
-                  <MessageSquare size={14} strokeWidth={1.5} />
-                  Ask the assistant
-                </button>
-              </Link>
-            </div>
-          ) : null}
-        </div>
+                  <p style={{ color: 'var(--text-secondary)', fontSize: '14.5px', maxWidth: 360 }}>
+                    Select a body system from the diagram or list to inspect biomarkers, 30-day trends, and guidance.
+                  </p>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
+                    {flaggedSystems.map((sys) => (
+                      <motion.button
+                        key={sys}
+                        type="button"
+                        whileHover={{ y: -2 }}
+                        whileTap={{ scale: 0.98 }}
+                        onClick={() => setSelectedSys(sys)}
+                        className="tc-btn-secondary"
+                        style={{ fontSize: '12.5px', padding: '7px 14px', color: STATUS_COLOR[getStatus(sys)] }}
+                      >
+                        View {SYSTEM_CONFIG[sys].label}
+                      </motion.button>
+                    ))}
+                  </div>
+                </motion.div>
+              ) : selectedInfo ? (
+                <motion.div
+                  key={selectedSys}
+                  initial={{ opacity: 0, x: 14 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -12 }}
+                  transition={{ duration: 0.25, ease: 'easeOut' }}
+                  style={{ display: 'flex', flexDirection: 'column', flex: 1 }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 16 }}>
+                    <div>
+                      <h2 className="tc-section-title" style={{ fontSize: '1.3rem' }}>
+                        {selectedInfo.label}
+                      </h2>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginTop: 5 }}>
+                        <span className={`tc-status-dot ${selectedStatus}`} style={{ width: 9, height: 9 }} />
+                        <span
+                          style={{
+                            fontSize: '13px',
+                            color: STATUS_COLOR[selectedStatus],
+                            fontWeight: 600,
+                            transition: 'color 600ms ease',
+                          }}
+                        >
+                          {STATUS_LABEL[selectedStatus]}
+                        </span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedSys(null)}
+                      aria-label="Close detail panel"
+                      style={{
+                        background: 'rgba(20, 24, 43, 0.06)',
+                        border: 'none',
+                        borderRadius: '50%',
+                        width: 30,
+                        height: 30,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        cursor: 'pointer',
+                        color: 'var(--text-secondary)',
+                      }}
+                    >
+                      <X size={16} />
+                    </button>
+                  </div>
+
+                  <div style={{ marginBottom: 16 }}>
+                    <p style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-secondary)', margin: '0 0 10px' }}>
+                      Key biomarkers and reference ranges
+                    </p>
+                    {selectedInfo.metrics.map((m) => (
+                      <ReferenceRangeBar
+                        key={m.name}
+                        metric={m}
+                        status={selectedStatus}
+                        resetKey={selectedSys}
+                      />
+                    ))}
+                  </div>
+
+                  {selectedInfo.sparkline && (
+                    <div
+                      style={{
+                        marginBottom: 16,
+                        padding: '14px 16px 10px',
+                        borderRadius: 18,
+                        background: 'rgba(230, 234, 248, 0.42)',
+                        border: '1px solid var(--border-subtle)',
+                      }}
+                    >
+                      <SparklineChart
+                        key={selectedSys}
+                        values={selectedInfo.sparkline}
+                        normalMin={selectedInfo.sparklineMin}
+                        normalMax={selectedInfo.sparklineMax}
+                        height={140}
+                        label={selectedInfo.sparklineLabel}
+                        unit={selectedInfo.sparklineUnit}
+                      />
+                    </div>
+                  )}
+
+                  <hr style={{ border: 'none', borderTop: '1px solid var(--border-subtle)', margin: '4px 0 14px' }} />
+
+                  <div style={{ marginBottom: 14 }}>
+                    <p style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-secondary)', margin: '0 0 6px' }}>
+                      Clinical context
+                    </p>
+                    {selectedStatus !== 'normal' ? (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                        <p style={{ fontSize: '13.5px', color: 'var(--text-primary)', lineHeight: 1.55, margin: 0 }}>
+                          <strong style={{ fontWeight: 600 }}>What changed:</strong>{' '}
+                          {selectedReasons[0] || selectedInfo.whatChanged}
+                        </p>
+                        <p style={{ fontSize: '13.5px', color: 'var(--text-secondary)', lineHeight: 1.55, margin: 0 }}>
+                          {selectedInfo.explanation}
+                        </p>
+                      </div>
+                    ) : (
+                      <p style={{ fontSize: '13.5px', color: 'var(--text-secondary)', lineHeight: 1.55, margin: 0 }}>
+                        {selectedInfo.explanation}{' '}
+                        <Link href="/reports" style={{ color: 'var(--accent)', fontWeight: 500, textDecoration: 'none' }}>
+                          Review lab reports
+                        </Link>
+                      </p>
+                    )}
+                  </div>
+
+                  <div style={{ marginBottom: 14 }}>
+                    <p style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-secondary)', margin: '0 0 8px' }}>
+                      Recommendations tied to your data
+                    </p>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+                      {selectedInfo.recs.map((rec, i) => (
+                        <div
+                          key={i}
+                          style={{
+                            display: 'flex',
+                            gap: 8,
+                            fontSize: '13.5px',
+                            color: 'var(--text-primary)',
+                            lineHeight: 1.5,
+                          }}
+                        >
+                          <ChevronRight
+                            size={15}
+                            style={{ color: 'var(--accent)', marginTop: 3, flexShrink: 0 }}
+                          />
+                          <span>{rec}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div
+                    style={{
+                      fontSize: '12px',
+                      color: 'var(--text-secondary)',
+                      lineHeight: 1.5,
+                      marginTop: 'auto',
+                      paddingTop: 10,
+                    }}
+                  >
+                    Sources:{' '}
+                    {selectedInfo.sources.map((src, i) => (
+                      <React.Fragment key={src.url}>
+                        <a
+                          href={src.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style={{
+                            color: 'var(--text-secondary)',
+                            textDecoration: 'underline',
+                            textUnderlineOffset: 2,
+                          }}
+                        >
+                          {src.title}
+                        </a>
+                        {i < selectedInfo.sources.length - 1 ? ', ' : ''}
+                      </React.Fragment>
+                    ))}
+                  </div>
+
+                  <div style={{ marginTop: 14 }}>
+                    <motion.div whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }} style={{ display: 'inline-block' }}>
+                      <Link
+                        href="/assistant"
+                        className="tc-btn-navy"
+                        style={{ padding: '9px 18px', fontSize: '13px' }}
+                        onClick={() => {
+                          if (typeof window !== 'undefined') {
+                            sessionStorage.setItem(
+                              'tc_assistant_prefill',
+                              `Tell me about my ${selectedInfo.label.toLowerCase()} system status and recommendations`
+                            );
+                          }
+                        }}
+                      >
+                        <MessageSquare size={15} strokeWidth={1.7} />
+                        Ask the assistant
+                      </Link>
+                    </motion.div>
+                  </div>
+                </motion.div>
+              ) : null}
+            </AnimatePresence>
+          )}
+        </motion.div>
       </div>
 
-      {/* ── Compact Quick-Action Cards Row (Uniform height, 1px border, no shadows, fully visible) ── */}
-      <div className="tc-quick-actions-grid">
+      {/* ── Quick-Action Glass Row ── */}
+      <motion.div
+        custom={4}
+        initial="hidden"
+        animate="visible"
+        variants={fadeUpVariants}
+        className="tc-quick-actions-grid"
+      >
         {[
-          { href: '/check-in',  label: "Log today's check-in", Icon: ClipboardCheck },
-          { href: '/reports',   label: 'Upload a lab report',   Icon: FileText },
-          { href: '/medicines', label: 'Review medicines',      Icon: Pill },
-          { href: '/assistant', label: 'Ask the assistant',     Icon: MessageSquare },
+          { href: '/check-in', label: "Log today's check-in", Icon: ClipboardCheck },
+          { href: '/reports', label: 'Upload a lab report', Icon: FileText },
+          { href: '/medicines', label: 'Review medicines', Icon: Pill },
+          { href: '/assistant', label: 'Ask the assistant', Icon: MessageSquare },
         ].map(({ href, label, Icon }) => (
           <Link key={href} href={href} style={{ textDecoration: 'none' }}>
-            <div
+            <motion.div
+              whileHover={{ y: -2 }}
+              whileTap={{ scale: 0.98 }}
+              className="tc-glass"
               style={{
                 display: 'flex',
                 alignItems: 'center',
                 gap: 10,
-                padding: '12px 16px',
-                background: 'var(--surface)',
-                border: '1px solid var(--border)',
-                borderRadius: 'var(--radius)',
-                boxShadow: 'none',
-                height: 48,
-                boxSizing: 'border-box',
-                cursor: 'pointer',
-                transition: 'background 100ms, border-color 100ms',
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.background = 'var(--raised)';
-                e.currentTarget.style.borderColor = 'var(--text-disabled)';
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.background = 'var(--surface)';
-                e.currentTarget.style.borderColor = 'var(--border)';
+                padding: '14px 16px',
+                borderRadius: 20,
+                height: 54,
+                transition: 'box-shadow 180ms ease, background 180ms ease',
               }}
             >
-              <Icon size={16} strokeWidth={1.5} style={{ color: 'var(--accent)', flexShrink: 0 }} />
-              <span style={{ fontSize: '13px', fontWeight: 500, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              <span
+                style={{
+                  width: 30,
+                  height: 30,
+                  borderRadius: '50%',
+                  background: 'rgba(47, 91, 234, 0.10)',
+                  color: 'var(--accent)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <Icon size={15} strokeWidth={1.8} />
+              </span>
+              <span
+                style={{
+                  fontSize: '13px',
+                  fontWeight: 600,
+                  color: 'var(--text-primary)',
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
                 {label}
               </span>
-            </div>
+            </motion.div>
           </Link>
         ))}
-      </div>
+      </motion.div>
     </div>
   );
 }

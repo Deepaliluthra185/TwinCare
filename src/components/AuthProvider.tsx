@@ -18,6 +18,10 @@ interface Profile {
   isDefault: boolean;
 }
 
+function isValidObjectId(id?: string | null): boolean {
+  return typeof id === 'string' && /^[a-f\d]{24}$/i.test(id);
+}
+
 function isTokenExpired(token: string): boolean {
   try {
     const parts = token.split('.');
@@ -61,7 +65,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       try {
         const { user: u, token: t, profile: p, profiles: ps } = JSON.parse(stored);
-        if (!t || !u || isTokenExpired(t)) {
+        if (!t || !u || !isValidObjectId(u.id) || (p?.id && !isValidObjectId(p.id)) || isTokenExpired(t)) {
           clearAuth();
           setLoading(false);
           return;
@@ -72,7 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         });
         if (cancelled) return;
 
-        if (res.status === 401 || res.status === 403) {
+        if (!res.ok) {
           clearAuth();
           setLoading(false);
           return;

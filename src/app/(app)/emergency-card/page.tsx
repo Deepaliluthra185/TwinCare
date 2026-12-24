@@ -1,141 +1,290 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { useAuth } from '@/lib/useAuth';
+import Link from 'next/link';
 import QRCode from 'qrcode';
+import {
+  Printer,
+  ShieldAlert,
+  Droplet,
+  AlertTriangle,
+  ClipboardList,
+  Pill,
+  Phone,
+  CheckCircle2,
+  ArrowRight,
+} from 'lucide-react';
 
 export default function EmergencyCardPage() {
-  const { profile, token } = useAuth();
+  const { profile } = useAuth();
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
-  const canvasRef = useRef<HTMLCanvasElement>(null);
 
-  const knownConditions = (() => { try { return JSON.parse((profile as unknown as Record<string, string>)?.knownConditions || '[]'); } catch { return []; } })();
-  const allergies = (() => { try { return JSON.parse((profile as unknown as Record<string, string>)?.allergies || '[]'); } catch { return []; } })();
-  const currentMedicines = (() => { try { return JSON.parse((profile as unknown as Record<string, string>)?.currentMedicines || '[]'); } catch { return []; } })();
-  const emergencyContact = (() => { try { const ec = (profile as unknown as Record<string, string>)?.emergencyContact; return ec ? JSON.parse(ec) : null; } catch { return null; } })();
+  const p = profile as unknown as Record<string, string> | null;
+  const knownConditions: string[] = (() => {
+    try {
+      return JSON.parse(p?.knownConditions || '[]');
+    } catch {
+      return [];
+    }
+  })();
+  const allergies: string[] = (() => {
+    try {
+      return JSON.parse(p?.allergies || '[]');
+    } catch {
+      return [];
+    }
+  })();
+  const currentMedicines: string[] = (() => {
+    try {
+      return JSON.parse(p?.currentMedicines || '[]');
+    } catch {
+      return [];
+    }
+  })();
+  const emergencyContact: { name: string; relation: string; phone: string } | null = (() => {
+    try {
+      return p?.emergencyContact ? JSON.parse(p.emergencyContact) : null;
+    } catch {
+      return null;
+    }
+  })();
 
   useEffect(() => {
     if (!profile) return;
     const data = JSON.stringify({
       name: profile.name,
-      bloodGroup: (profile as unknown as Record<string, string>)?.bloodGroup || 'Unknown',
+      bloodGroup: p?.bloodGroup || 'Unknown',
       allergies,
       conditions: knownConditions,
       medicines: currentMedicines,
       emergency: emergencyContact,
     });
-    QRCode.toDataURL(data, { width: 128, margin: 1 }, (err, url) => {
+    QRCode.toDataURL(data, { width: 140, margin: 1 }, (err, url) => {
       if (!err) setQrDataUrl(url);
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile]);
 
   if (!profile) return null;
 
-  const bloodGroup = (profile as unknown as Record<string, string>)?.bloodGroup;
+  const bloodGroup = p?.bloodGroup;
 
   return (
-    <div className="p-4 md:p-6 max-w-2xl mx-auto">
-      <div className="flex items-center justify-between mb-6">
+    <div style={{ maxWidth: 720, margin: '0 auto', padding: '20px 24px 36px' }}>
+      <div className="tc-glass px-6 py-5 mb-6 flex flex-wrap items-center justify-between gap-4 print:hidden">
         <div>
-          <h1 className="text-xl font-semibold text-white">Emergency Card</h1>
-          <p className="text-slate-400 text-sm mt-0.5">Show this card in an emergency. Keep it accessible.</p>
+          <h1 className="tc-page-title">Emergency card</h1>
+          <p className="tc-caption mt-1">Keep this summary accessible or print it for your wallet.</p>
         </div>
-        <button onClick={() => window.print()} className="btn-primary text-sm">
-          🖨️ Print Card
+        <button type="button" onClick={() => window.print()} className="tc-btn-navy">
+          <Printer size={16} strokeWidth={1.7} />
+          Print card
         </button>
       </div>
 
-      {/* Emergency card */}
-      <div className="bg-gradient-to-br from-rose-950 to-slate-900 border-2 border-rose-500/40 rounded-2xl p-6 max-w-sm mx-auto print:border-rose-500 print:shadow-none">
-        {/* Header */}
-        <div className="flex items-center justify-between mb-5">
+      {/* High-contrast emergency card */}
+      <div
+        className="mx-auto max-w-md rounded-3xl p-7 print:shadow-none"
+        style={{
+          background: '#FFFFFF',
+          border: '2px solid rgba(220, 38, 38, 0.32)',
+          boxShadow: 'var(--shadow-glass)',
+        }}
+      >
+        <div className="flex items-start justify-between gap-4 mb-6">
           <div>
-            <div className="text-rose-400 text-xs font-semibold uppercase tracking-widest mb-0.5">🆘 Emergency Medical Card</div>
-            <h2 className="text-xl font-bold text-white">{profile.name}</h2>
-            {profile.age && <p className="text-slate-400 text-sm">{profile.age} years{profile.sex ? ` · ${profile.sex}` : ''}</p>}
+            <p
+              className="text-xs font-semibold flex items-center gap-1.5 mb-1"
+              style={{ color: 'var(--status-attention)' }}
+            >
+              <ShieldAlert size={14} /> Emergency medical card
+            </p>
+            <h2 className="text-2xl font-semibold m-0" style={{ color: 'var(--text-primary)' }}>
+              {profile.name}
+            </h2>
+            {profile.age && (
+              <p className="text-sm m-0 mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                {profile.age} years{profile.sex ? `, ${profile.sex}` : ''}
+              </p>
+            )}
           </div>
           {qrDataUrl && (
-            <div className="bg-white rounded-lg p-1">
-              <img src={qrDataUrl} alt="Emergency QR" className="w-20 h-20" />
+            <div
+              className="rounded-2xl p-1.5 shrink-0"
+              style={{ border: '1px solid var(--border-subtle)', background: '#FFFFFF' }}
+            >
+              <img src={qrDataUrl} alt="Emergency information QR code" className="w-20 h-20 block" />
             </div>
           )}
         </div>
 
-        {/* Blood group */}
         {bloodGroup && (
-          <div className="bg-rose-600/30 border border-rose-500/40 rounded-xl px-4 py-3 mb-4 flex items-center gap-3">
-            <span className="text-2xl">🩸</span>
+          <div
+            className="rounded-2xl px-4 py-3.5 mb-4 flex items-center gap-3"
+            style={{
+              background: 'var(--status-attention-bg)',
+              border: '1px solid rgba(220, 38, 38, 0.22)',
+            }}
+          >
+            <Droplet size={24} style={{ color: 'var(--status-attention)' }} />
             <div>
-              <p className="text-xs text-rose-300">Blood Group</p>
-              <p className="text-2xl font-bold text-white">{bloodGroup}</p>
+              <p className="text-xs font-medium m-0" style={{ color: 'var(--status-attention)' }}>
+                Blood group
+              </p>
+              <p className="text-2xl font-semibold m-0" style={{ color: 'var(--text-primary)' }}>
+                {bloodGroup}
+              </p>
             </div>
           </div>
         )}
 
-        {/* Allergies */}
         {allergies.length > 0 && (
           <div className="mb-4">
-            <p className="text-xs font-semibold text-rose-300 uppercase tracking-wide mb-1">⚠️ Allergies</p>
-            <div className="flex flex-wrap gap-1">
-              {allergies.map((a: string, i: number) => (
-                <span key={i} className="bg-rose-500/30 text-rose-200 px-2 py-0.5 rounded-full text-xs font-medium">{a}</span>
+            <p
+              className="text-xs font-semibold flex items-center gap-1.5 mb-1.5"
+              style={{ color: 'var(--status-attention)' }}
+            >
+              <AlertTriangle size={13} /> Allergies
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {allergies.map((a, i) => (
+                <span
+                  key={i}
+                  className="px-3 py-1 rounded-full text-xs font-medium"
+                  style={{
+                    background: 'var(--status-attention-bg)',
+                    color: 'var(--status-attention)',
+                  }}
+                >
+                  {a}
+                </span>
               ))}
             </div>
           </div>
         )}
 
-        {/* Conditions */}
         {knownConditions.length > 0 && (
           <div className="mb-4">
-            <p className="text-xs font-semibold text-amber-300 uppercase tracking-wide mb-1">📋 Conditions</p>
-            <div className="flex flex-wrap gap-1">
-              {knownConditions.map((c: string, i: number) => (
-                <span key={i} className="bg-amber-500/20 text-amber-200 px-2 py-0.5 rounded-full text-xs">{c}</span>
+            <p
+              className="text-xs font-semibold flex items-center gap-1.5 mb-1.5"
+              style={{ color: 'var(--text-primary)' }}
+            >
+              <ClipboardList size={13} style={{ color: 'var(--accent)' }} /> Known conditions
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {knownConditions.map((c, i) => (
+                <span
+                  key={i}
+                  className="px-3 py-1 rounded-full text-xs font-medium"
+                  style={{
+                    background: 'var(--status-mild-bg)',
+                    color: 'var(--status-mild)',
+                  }}
+                >
+                  {c}
+                </span>
               ))}
             </div>
           </div>
         )}
 
-        {/* Medicines */}
         {currentMedicines.length > 0 && (
           <div className="mb-4">
-            <p className="text-xs font-semibold text-sky-300 uppercase tracking-wide mb-1">💊 Medicines</p>
-            <div className="flex flex-wrap gap-1">
-              {currentMedicines.map((m: string, i: number) => (
-                <span key={i} className="bg-sky-500/20 text-sky-200 px-2 py-0.5 rounded-full text-xs">{m}</span>
+            <p
+              className="text-xs font-semibold flex items-center gap-1.5 mb-1.5"
+              style={{ color: 'var(--text-primary)' }}
+            >
+              <Pill size={13} style={{ color: 'var(--accent)' }} /> Current medicines
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {currentMedicines.map((m, i) => (
+                <span
+                  key={i}
+                  className="px-3 py-1 rounded-full text-xs font-medium"
+                  style={{
+                    background: 'var(--accent-subtle)',
+                    color: 'var(--accent)',
+                  }}
+                >
+                  {m}
+                </span>
               ))}
             </div>
           </div>
         )}
 
-        {/* Emergency contact */}
         {emergencyContact && (
-          <div className="bg-slate-800/60 rounded-xl px-4 py-3">
-            <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-1">📞 Emergency Contact</p>
-            <p className="text-white font-medium">{emergencyContact.name}</p>
-            <p className="text-slate-300 text-sm">{emergencyContact.relation}</p>
-            <a href={`tel:${emergencyContact.phone}`} className="text-teal-400 font-bold">{emergencyContact.phone}</a>
+          <div
+            className="rounded-2xl px-4 py-3.5 mt-4"
+            style={{
+              background: 'rgba(230, 234, 248, 0.55)',
+              border: '1px solid var(--border-subtle)',
+            }}
+          >
+            <p
+              className="text-xs font-semibold flex items-center gap-1.5 mb-1"
+              style={{ color: 'var(--text-secondary)' }}
+            >
+              <Phone size={13} /> Emergency contact
+            </p>
+            <p className="font-semibold text-sm m-0" style={{ color: 'var(--text-primary)' }}>
+              {emergencyContact.name}
+            </p>
+            <p className="text-xs m-0" style={{ color: 'var(--text-secondary)' }}>
+              {emergencyContact.relation}
+            </p>
+            <a
+              href={`tel:${emergencyContact.phone}`}
+              className="text-sm font-semibold mt-1 inline-block"
+              style={{ color: 'var(--accent)', textDecoration: 'none' }}
+            >
+              {emergencyContact.phone}
+            </a>
           </div>
         )}
 
-        {/* India emergency numbers */}
-        <div className="mt-4 border-t border-slate-700/50 pt-3">
-          <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-1">🇮🇳 Emergency Numbers</p>
-          <div className="flex gap-3 text-sm">
-            <span className="text-rose-400 font-bold">112</span> <span className="text-slate-500">National</span>
-            <span className="text-rose-400 font-bold">108</span> <span className="text-slate-500">Ambulance</span>
+        <div
+          className="mt-5 pt-4 flex items-center justify-between text-sm"
+          style={{ borderTop: '1px solid var(--border-subtle)' }}
+        >
+          <span className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
+            India emergency numbers
+          </span>
+          <div className="flex gap-4 font-semibold" style={{ color: 'var(--status-attention)' }}>
+            <span>
+              112 <span className="font-normal text-xs text-[#4A5170]">National</span>
+            </span>
+            <span>
+              108 <span className="font-normal text-xs text-[#4A5170]">Ambulance</span>
+            </span>
           </div>
         </div>
       </div>
 
-      {/* Edit profile prompt */}
-      <div className="mt-5 card">
-        <p className="text-sm text-slate-400 mb-2">
+      <div className="mt-5 tc-glass-subtle px-5 py-4 flex flex-wrap items-center justify-between gap-3 print:hidden">
+        <p className="text-sm m-0 flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
           {!bloodGroup || allergies.length === 0 ? (
-            <>Complete your profile to populate all card fields. Missing: {!bloodGroup && 'blood group'}{!bloodGroup && allergies.length === 0 ? ', ' : ''}{allergies.length === 0 && 'allergies'}</>
-          ) : '✅ Emergency card is fully populated.'}
+            <>
+              Complete your profile to fill in missing fields:{' '}
+              {[!bloodGroup && 'blood group', allergies.length === 0 && 'allergies']
+                .filter(Boolean)
+                .join(', ')}
+            </>
+          ) : (
+            <>
+              <CheckCircle2 size={16} style={{ color: 'var(--status-normal-dot)' }} />
+              Emergency card is fully populated.
+            </>
+          )}
         </p>
-        <a href="/settings" className="text-teal-400 text-sm hover:underline">Edit profile →</a>
+        <Link
+          href="/settings"
+          className="inline-flex items-center gap-1 text-sm font-medium"
+          style={{ color: 'var(--accent)', textDecoration: 'none' }}
+        >
+          Edit profile <ArrowRight size={14} />
+        </Link>
       </div>
     </div>
   );

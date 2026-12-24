@@ -3,8 +3,22 @@
 import { useState } from 'react';
 import { useAuth } from '@/lib/useAuth';
 import { useRouter } from 'next/navigation';
+import { CheckCircle2, AlertCircle } from 'lucide-react';
 
-const SYMPTOMS = ['Headache', 'Fatigue', 'Nausea', 'Dizziness', 'Chest pain', 'Shortness of breath', 'Joint pain', 'Stomach ache', 'Fever', 'Cough', 'Sore throat', 'Back pain'];
+const SYMPTOMS = [
+  'Headache',
+  'Fatigue',
+  'Nausea',
+  'Dizziness',
+  'Chest pain',
+  'Shortness of breath',
+  'Joint pain',
+  'Stomach ache',
+  'Fever',
+  'Cough',
+  'Sore throat',
+  'Back pain',
+];
 
 export default function CheckInPage() {
   const { profile, token } = useAuth();
@@ -29,9 +43,7 @@ export default function CheckInPage() {
   const toggleSymptom = (s: string) =>
     setForm((f) => ({
       ...f,
-      symptoms: f.symptoms.includes(s)
-        ? f.symptoms.filter((x) => x !== s)
-        : [...f.symptoms, s],
+      symptoms: f.symptoms.includes(s) ? f.symptoms.filter((x) => x !== s) : [...f.symptoms, s],
     }));
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -70,129 +82,268 @@ export default function CheckInPage() {
 
   if (success) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <div className="text-5xl mb-3">✅</div>
-          <h2 className="text-xl font-semibold text-white">Check-in saved!</h2>
-          <p className="text-slate-400 text-sm mt-1">Your twin is being updated…</p>
+      <div className="min-h-[80vh] flex items-center justify-center px-4">
+        <div className="tc-glass px-10 py-12 text-center tc-fadein">
+          <CheckCircle2
+            size={44}
+            className="mx-auto mb-3"
+            style={{ color: 'var(--status-normal-dot)' }}
+          />
+          <h2 className="text-xl font-semibold">Check-in saved</h2>
+          <p className="text-sm mt-1 mb-0" style={{ color: 'var(--text-secondary)' }}>
+            Your health twin is updating now.
+          </p>
         </div>
       </div>
     );
   }
 
-  const EmojiRating = ({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) => (
+  const Rating = ({
+    label,
+    value,
+    onChange,
+  }: {
+    label: string;
+    value: number;
+    onChange: (v: number) => void;
+  }) => (
     <div>
-      <label className="label">{label}</label>
-      <div className="flex gap-2">
-        {[1, 2, 3, 4, 5].map((v) => (
-          <button
-            key={v}
-            type="button"
-            onClick={() => onChange(v)}
-            className={`w-9 h-9 rounded-lg text-sm font-medium transition-all ${value === v ? 'bg-teal-600 text-white scale-110' : 'bg-slate-800 text-slate-400 hover:bg-slate-700'}`}
-          >
-            {v}
-          </button>
-        ))}
+      <label className="tc-label">{label}</label>
+      <div className="flex gap-2 flex-wrap">
+        {[1, 2, 3, 4, 5].map((v) => {
+          const active = value === v;
+          return (
+            <button
+              key={v}
+              type="button"
+              onClick={() => onChange(v)}
+              className="w-10 h-10 rounded-full text-sm font-semibold cursor-pointer transition-all"
+              style={{
+                background: active ? 'var(--accent)' : 'rgba(230, 234, 248, 0.72)',
+                color: active ? '#FFFFFF' : 'var(--text-primary)',
+                border: active ? '1px solid var(--accent)' : '1px solid var(--border-subtle)',
+                boxShadow: active ? '0 4px 12px rgba(47, 91, 234, 0.28)' : 'none',
+              }}
+            >
+              {v}
+            </button>
+          );
+        })}
       </div>
-      <p className="text-xs text-slate-600 mt-1">
-        {value === 0 ? 'Not rated' : value === 1 ? 'Very low' : value === 2 ? 'Low' : value === 3 ? 'Moderate' : value === 4 ? 'Good' : 'Excellent'}
+      <p className="text-xs mt-1.5 mb-0" style={{ color: 'var(--text-secondary)' }}>
+        {value === 0
+          ? 'Not rated'
+          : value === 1
+          ? 'Very low'
+          : value === 2
+          ? 'Low'
+          : value === 3
+          ? 'Moderate'
+          : value === 4
+          ? 'Good'
+          : 'Excellent'}
       </p>
     </div>
   );
 
   return (
-    <div className="p-4 md:p-6 max-w-2xl mx-auto">
-      <h1 className="text-xl font-semibold text-white mb-1">Daily Check-in</h1>
-      <p className="text-slate-400 text-sm mb-6">30 seconds to update your twin. All fields optional.</p>
+    <div style={{ maxWidth: 740, margin: '0 auto', padding: '20px 24px 36px' }}>
+      <div className="tc-glass px-6 py-5 mb-5">
+        <h1 className="tc-page-title">Daily check-in</h1>
+        <p className="tc-caption mt-1">30 seconds to update your twin. Every field is optional.</p>
+      </div>
 
-      <form onSubmit={handleSubmit} className="space-y-5">
-        {/* Sleep + Water */}
-        <div className="card">
-          <h2 className="text-sm font-medium text-slate-300 mb-4">Sleep & Hydration</h2>
-          <div className="grid grid-cols-2 gap-4">
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div className="tc-surface-readable">
+          <h2 className="tc-section-title mb-4">Sleep and hydration</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="label">Sleep (hours)</label>
-              <input type="number" className="input" placeholder="7.5" min="0" max="24" step="0.5"
-                value={form.sleepHours} onChange={(e) => setForm((f) => ({ ...f, sleepHours: e.target.value }))} />
+              <label className="tc-label" htmlFor="ci-sleep">
+                Sleep (hours)
+              </label>
+              <input
+                id="ci-sleep"
+                type="number"
+                className="tc-input"
+                placeholder="7.5"
+                min="0"
+                max="24"
+                step="0.5"
+                value={form.sleepHours}
+                onChange={(e) => setForm((f) => ({ ...f, sleepHours: e.target.value }))}
+              />
             </div>
             <div>
-              <label className="label">Water (liters)</label>
-              <input type="number" className="input" placeholder="2.5" min="0" max="10" step="0.25"
-                value={form.waterLiters} onChange={(e) => setForm((f) => ({ ...f, waterLiters: e.target.value }))} />
+              <label className="tc-label" htmlFor="ci-water">
+                Water (liters)
+              </label>
+              <input
+                id="ci-water"
+                type="number"
+                className="tc-input"
+                placeholder="2.5"
+                min="0"
+                max="10"
+                step="0.25"
+                value={form.waterLiters}
+                onChange={(e) => setForm((f) => ({ ...f, waterLiters: e.target.value }))}
+              />
             </div>
           </div>
         </div>
 
-        {/* Mood & Energy */}
-        <div className="card">
-          <h2 className="text-sm font-medium text-slate-300 mb-4">How are you feeling?</h2>
-          <div className="grid grid-cols-2 gap-6">
-            <EmojiRating label="Mood" value={form.mood} onChange={(v) => setForm((f) => ({ ...f, mood: v }))} />
-            <EmojiRating label="Energy" value={form.energy} onChange={(v) => setForm((f) => ({ ...f, energy: v }))} />
+        <div className="tc-surface-readable">
+          <h2 className="tc-section-title mb-4">How are you feeling?</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+            <Rating
+              label="Mood"
+              value={form.mood}
+              onChange={(v) => setForm((f) => ({ ...f, mood: v }))}
+            />
+            <Rating
+              label="Energy"
+              value={form.energy}
+              onChange={(v) => setForm((f) => ({ ...f, energy: v }))}
+            />
           </div>
         </div>
 
-        {/* Symptoms */}
-        <div className="card">
-          <h2 className="text-sm font-medium text-slate-300 mb-3">Symptoms today (if any)</h2>
+        <div className="tc-surface-readable">
+          <h2 className="tc-section-title mb-3">Symptoms today</h2>
           <div className="flex flex-wrap gap-2">
-            {SYMPTOMS.map((s) => (
-              <button
-                key={s}
-                type="button"
-                onClick={() => toggleSymptom(s)}
-                className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all ${form.symptoms.includes(s) ? 'bg-rose-600/30 text-rose-300 border border-rose-500/40' : 'bg-slate-800 text-slate-400 hover:bg-slate-700'}`}
-              >
-                {s}
-              </button>
-            ))}
+            {SYMPTOMS.map((s) => {
+              const active = form.symptoms.includes(s);
+              return (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => toggleSymptom(s)}
+                  className="px-3.5 py-1.5 rounded-full text-xs font-medium cursor-pointer transition-colors"
+                  style={{
+                    background: active ? 'var(--status-attention-bg)' : 'rgba(230, 234, 248, 0.65)',
+                    color: active ? 'var(--status-attention)' : 'var(--text-primary)',
+                    border: active
+                      ? '1px solid rgba(220, 38, 38, 0.30)'
+                      : '1px solid var(--border-subtle)',
+                  }}
+                >
+                  {s}
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        {/* Vitals */}
-        <div className="card">
-          <h2 className="text-sm font-medium text-slate-300 mb-4">Vitals (optional)</h2>
-          <div className="grid grid-cols-2 gap-4">
+        <div className="tc-surface-readable">
+          <h2 className="tc-section-title mb-4">Vitals (optional)</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="label">Resting HR (bpm)</label>
-              <input type="number" className="input" placeholder="72" min="30" max="200"
-                value={form.restingHR} onChange={(e) => setForm((f) => ({ ...f, restingHR: e.target.value }))} />
+              <label className="tc-label" htmlFor="ci-hr">
+                Resting heart rate (bpm)
+              </label>
+              <input
+                id="ci-hr"
+                type="number"
+                className="tc-input"
+                placeholder="72"
+                min="30"
+                max="200"
+                value={form.restingHR}
+                onChange={(e) => setForm((f) => ({ ...f, restingHR: e.target.value }))}
+              />
             </div>
             <div>
-              <label className="label">Steps</label>
-              <input type="number" className="input" placeholder="8000" min="0"
-                value={form.steps} onChange={(e) => setForm((f) => ({ ...f, steps: e.target.value }))} />
+              <label className="tc-label" htmlFor="ci-steps">
+                Steps
+              </label>
+              <input
+                id="ci-steps"
+                type="number"
+                className="tc-input"
+                placeholder="8000"
+                min="0"
+                value={form.steps}
+                onChange={(e) => setForm((f) => ({ ...f, steps: e.target.value }))}
+              />
             </div>
             <div>
-              <label className="label">BP Systolic (mmHg)</label>
-              <input type="number" className="input" placeholder="120" min="60" max="250"
-                value={form.systolicBP} onChange={(e) => setForm((f) => ({ ...f, systolicBP: e.target.value }))} />
+              <label className="tc-label" htmlFor="ci-sys">
+                BP systolic (mmHg)
+              </label>
+              <input
+                id="ci-sys"
+                type="number"
+                className="tc-input"
+                placeholder="120"
+                min="60"
+                max="250"
+                value={form.systolicBP}
+                onChange={(e) => setForm((f) => ({ ...f, systolicBP: e.target.value }))}
+              />
             </div>
             <div>
-              <label className="label">BP Diastolic (mmHg)</label>
-              <input type="number" className="input" placeholder="80" min="40" max="150"
-                value={form.diastolicBP} onChange={(e) => setForm((f) => ({ ...f, diastolicBP: e.target.value }))} />
+              <label className="tc-label" htmlFor="ci-dia">
+                BP diastolic (mmHg)
+              </label>
+              <input
+                id="ci-dia"
+                type="number"
+                className="tc-input"
+                placeholder="80"
+                min="40"
+                max="150"
+                value={form.diastolicBP}
+                onChange={(e) => setForm((f) => ({ ...f, diastolicBP: e.target.value }))}
+              />
             </div>
-            <div className="col-span-2">
-              <label className="label">Blood Sugar (mg/dL)</label>
-              <input type="number" className="input" placeholder="90" min="30" max="600" step="0.1"
-                value={form.bloodSugar} onChange={(e) => setForm((f) => ({ ...f, bloodSugar: e.target.value }))} />
+            <div className="sm:col-span-2">
+              <label className="tc-label" htmlFor="ci-bs">
+                Blood sugar (mg/dL)
+              </label>
+              <input
+                id="ci-bs"
+                type="number"
+                className="tc-input"
+                placeholder="90"
+                min="30"
+                max="600"
+                step="0.1"
+                value={form.bloodSugar}
+                onChange={(e) => setForm((f) => ({ ...f, bloodSugar: e.target.value }))}
+              />
             </div>
           </div>
         </div>
 
-        {/* Notes */}
-        <div className="card">
-          <label className="label">Notes (optional)</label>
-          <textarea className="input min-h-[80px] resize-none" placeholder="Anything else you want to remember…"
-            value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} />
+        <div className="tc-surface-readable">
+          <label className="tc-label" htmlFor="ci-notes">
+            Notes (optional)
+          </label>
+          <textarea
+            id="ci-notes"
+            className="tc-input"
+            placeholder="Anything else you want to remember…"
+            value={form.notes}
+            onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
+          />
         </div>
 
-        {error && <div className="bg-rose-500/10 border border-rose-500/20 rounded-lg px-3 py-2 text-rose-400 text-sm">{error}</div>}
+        {error && (
+          <div
+            className="flex items-center gap-2 rounded-2xl px-4 py-3 text-sm"
+            style={{
+              background: 'var(--status-attention-bg)',
+              color: 'var(--status-attention)',
+              border: '1px solid rgba(220, 38, 38, 0.25)',
+            }}
+          >
+            <AlertCircle size={16} />
+            <span>{error}</span>
+          </div>
+        )}
 
-        <button type="submit" className="btn-primary w-full py-3" disabled={loading}>
-          {loading ? 'Saving…' : 'Save Check-in & Update Twin'}
+        <button type="submit" className="tc-btn-navy w-full py-3.5" disabled={loading}>
+          {loading ? 'Saving…' : 'Save check-in and update twin'}
         </button>
       </form>
     </div>

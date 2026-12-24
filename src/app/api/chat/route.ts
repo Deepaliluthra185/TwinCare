@@ -35,7 +35,7 @@ function detectRedFlag(message: string): { type: 'self_harm' | 'emergency' | nul
 
 function getEmergencyResponse(type: 'self_harm' | 'emergency'): string {
   if (type === 'self_harm') {
-    return `💙 **I hear you, and I'm concerned about you.**
+    return `**I hear you, and I'm concerned about you.**
 
 Please reach out to someone right now. You are not alone.
 
@@ -48,7 +48,7 @@ If you are in immediate danger, please call **112** (National Emergency) or go t
 
 *TwinCare is not a crisis service. Please contact a qualified mental health professional or emergency services immediately.*`;
   }
-  return `🚨 **This sounds like a medical emergency. Please seek urgent care immediately.**
+  return `**This sounds like a medical emergency. Please seek urgent care immediately.**
 
 **India Emergency Numbers:**
 - **National Emergency**: 112
@@ -181,7 +181,7 @@ IMPORTANT RULES:
 5. ALWAYS consider the user's known conditions and medicines for interactions/contraindications.
 6. For mild issues, suggest non-medicine approaches first (rest, hydration, diet, sleep).
 7. Always end symptom advice with: "If this persists more than [X] days, see a doctor."
-8. Always end your response with: "⚕️ This is health information, not a medical diagnosis."
+8. Always end your response with: "This is health information, not a medical diagnosis."
 
 USER HEALTH PROFILE:
 Name: ${profile.name}

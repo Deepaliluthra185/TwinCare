@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { useAuth } from '@/lib/useAuth';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { AmbientBackground } from '@/components/AmbientBackground';
+import { Activity, ArrowLeft, AlertCircle, ShieldCheck } from 'lucide-react';
 
 export default function RegisterPage() {
   const { register } = useAuth();
@@ -33,41 +35,119 @@ export default function RegisterPage() {
     setForm((f) => ({ ...f, [k]: e.target.value }));
 
   return (
-    <div className="min-h-screen bg-slate-950 flex items-center justify-center px-4 py-10">
-      <div className="w-full max-w-sm">
-        <div className="text-center mb-8">
-          <div className="w-12 h-12 bg-teal-600 rounded-xl flex items-center justify-center text-white font-bold text-xl mx-auto mb-3">T</div>
-          <h1 className="text-xl font-semibold text-white">Create your health twin</h1>
-          <p className="text-slate-400 text-sm mt-1">Free, private, and local</p>
+    <div className="min-h-screen relative flex items-center justify-center px-4 py-12">
+      <AmbientBackground />
+
+      <div className="w-full max-w-md relative z-10 tc-fadein">
+        <div className="text-center mb-7">
+          <Link href="/" className="inline-flex items-center gap-2.5 mb-5" style={{ textDecoration: 'none' }}>
+            <span
+              className="w-11 h-11 rounded-full flex items-center justify-center"
+              style={{
+                background: 'var(--accent)',
+                color: '#FFFFFF',
+                boxShadow: '0 8px 20px rgba(47, 91, 234, 0.25)',
+              }}
+            >
+              <Activity size={20} strokeWidth={2} />
+            </span>
+            <span
+              style={{
+                fontSize: '1.2rem',
+                fontWeight: 600,
+                letterSpacing: '-0.02em',
+                color: 'var(--text-primary)',
+              }}
+            >
+              TwinCare
+            </span>
+          </Link>
+          <h1 className="text-2xl font-semibold" style={{ color: 'var(--text-primary)', letterSpacing: '-0.02em' }}>
+            Create your health twin
+          </h1>
+          <p className="text-sm mt-1" style={{ color: 'var(--text-secondary)' }}>
+            Private, calm, and always under your control
+          </p>
         </div>
 
-        <div className="card">
+        <div className="tc-glass p-7">
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="label">Your name (optional)</label>
-              <input type="text" className="input" placeholder="Priya Sharma" value={form.name} onChange={set('name')} />
+              <label className="tc-label" htmlFor="reg-name">
+                Your name (optional)
+              </label>
+              <input
+                id="reg-name"
+                type="text"
+                className="tc-input"
+                placeholder="Priya Sharma"
+                value={form.name}
+                onChange={set('name')}
+              />
             </div>
             <div>
-              <label className="label">Email</label>
-              <input type="email" className="input" placeholder="you@example.com" value={form.email} onChange={set('email')} required />
+              <label className="tc-label" htmlFor="reg-email">
+                Email
+              </label>
+              <input
+                id="reg-email"
+                type="email"
+                className="tc-input"
+                placeholder="you@example.com"
+                value={form.email}
+                onChange={set('email')}
+                required
+              />
             </div>
             <div>
-              <label className="label">Password</label>
-              <input type="password" className="input" placeholder="At least 8 characters" value={form.password} onChange={set('password')} required minLength={8} />
+              <label className="tc-label" htmlFor="reg-password">
+                Password
+              </label>
+              <input
+                id="reg-password"
+                type="password"
+                className="tc-input"
+                placeholder="At least 8 characters"
+                value={form.password}
+                onChange={set('password')}
+                required
+                minLength={8}
+              />
             </div>
             <div>
-              <label className="label">Confirm password</label>
-              <input type="password" className="input" placeholder="••••••••" value={form.confirm} onChange={set('confirm')} required />
+              <label className="tc-label" htmlFor="reg-confirm">
+                Confirm password
+              </label>
+              <input
+                id="reg-confirm"
+                type="password"
+                className="tc-input"
+                placeholder="Re-enter your password"
+                value={form.confirm}
+                onChange={set('confirm')}
+                required
+              />
             </div>
 
-            {/* Data consent */}
-            <div className="bg-slate-800/60 rounded-lg p-3 text-xs text-slate-400">
-              <p className="font-medium text-slate-300 mb-1">📋 Data consent</p>
-              <p>TwinCare stores your health data locally in a SQLite database on this server. Your data is never sold or shared with third parties. You can export or delete all your data at any time from Settings.</p>
-              <label className="flex items-start gap-2 mt-2 cursor-pointer">
+            <div
+              className="rounded-2xl p-4 text-xs"
+              style={{
+                background: 'rgba(255, 255, 255, 0.72)',
+                border: '1px solid var(--border-subtle)',
+                color: 'var(--text-secondary)',
+              }}
+            >
+              <p className="font-semibold flex items-center gap-1.5 mb-1" style={{ color: 'var(--text-primary)' }}>
+                <ShieldCheck size={15} style={{ color: 'var(--accent)' }} />
+                Data consent
+              </p>
+              <p className="m-0 leading-relaxed">
+                TwinCare stores your health records privately so your twin stays up to date. Your data is never sold, and you can export or permanently delete it anytime in Settings.
+              </p>
+              <label className="flex items-start gap-2.5 mt-3 cursor-pointer" style={{ color: 'var(--text-primary)' }}>
                 <input
                   type="checkbox"
-                  className="mt-0.5"
+                  className="mt-0.5 accent-[#2F5BEA]"
                   checked={consent}
                   onChange={(e) => setConsent(e.target.checked)}
                 />
@@ -76,23 +156,43 @@ export default function RegisterPage() {
             </div>
 
             {error && (
-              <div className="bg-rose-500/10 border border-rose-500/20 rounded-lg px-3 py-2 text-rose-400 text-xs">
-                {error}
+              <div
+                className="flex items-center gap-2 rounded-2xl px-3.5 py-2.5 text-sm"
+                style={{
+                  background: 'var(--status-attention-bg)',
+                  color: 'var(--status-attention)',
+                  border: '1px solid rgba(220, 38, 38, 0.22)',
+                }}
+              >
+                <AlertCircle size={16} className="shrink-0" />
+                <span>{error}</span>
               </div>
             )}
 
-            <button type="submit" className="btn-primary w-full py-2.5" disabled={loading}>
-              {loading ? 'Creating account…' : 'Create Account'}
+            <button
+              type="submit"
+              className="tc-btn-navy w-full py-3"
+              disabled={loading}
+            >
+              {loading ? 'Creating account…' : 'Create account'}
             </button>
           </form>
         </div>
 
-        <p className="text-center text-slate-500 text-sm mt-4">
+        <p className="text-center text-sm mt-5" style={{ color: 'var(--text-secondary)' }}>
           Already have an account?{' '}
-          <Link href="/login" className="text-teal-400 hover:text-teal-300">Sign in</Link>
+          <Link href="/login" className="font-medium" style={{ color: 'var(--accent)', textDecoration: 'none' }}>
+            Sign in
+          </Link>
         </p>
         <p className="text-center mt-2">
-          <Link href="/" className="text-slate-600 text-xs hover:text-slate-400">← Back to home</Link>
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 text-xs font-medium"
+            style={{ color: 'var(--text-secondary)', textDecoration: 'none' }}
+          >
+            <ArrowLeft size={13} /> Back to home
+          </Link>
         </p>
       </div>
     </div>
